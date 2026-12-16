@@ -398,6 +398,12 @@ class LiveFM27PAWriter:
         st = self._reader.probe_status()
         if st.status_code != "HAZIR" or st.profile is None or st.pid is None:
             return LivePARollbackReport("GERI_ALMA_REDDEDILDI", st.message, len(applied_items), 0, 0, len(applied_items))
+        if not st.profile.live_write_verified:
+            return LivePARollbackReport(
+                "GERI_ALMA_REDDEDILDI",
+                f"{st.profile.name} için canlı yazma/geri alma güvenlik nedeniyle kapalıdır (salt-okunur beta modu).",
+                len(applied_items), 0, 0, len(applied_items),
+            )
         if expected_session_token and st.session_token != expected_session_token:
             return LivePARollbackReport(
                 "GERI_ALMA_REDDEDILDI",

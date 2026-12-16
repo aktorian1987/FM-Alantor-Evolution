@@ -302,7 +302,10 @@ def _fmt_ts_utc(ts: int | None) -> str:
 
 
 def build_binary_pe_info(module_name: str, file_path: Path | None) -> BinaryPeInfo:
-    if file_path is None or not file_path.is_file():
+    try:
+        if file_path is None or not file_path.is_file():
+            return BinaryPeInfo(module_name=module_name, available=False)
+    except OSError:
         return BinaryPeInfo(module_name=module_name, available=False)
     ts, img_sz, arch = parse_pe_file_readonly(file_path)
     fver, pver = read_win_file_versions_readonly(file_path)
@@ -530,18 +533,26 @@ def run_diagnostics(
             if st.status_code == "HAZIR" and st.module_base and st.size_of_image:
                 if not matched.live_write_verified:
                     notes.append("Read-only beta profile matched (live PA writing is safely disabled).")
-                # Safe read-only RTTI probe for unverified manager candidates (never writes or forces offsets)
-                for mgr_lbl, cand_rva, is_missing in (
-                    ("player_stats_manager", 0x58CDA68, matched.player_stats_mgr_rva is None),
-                    ("injury_manager", 0x58CD818, matched.injury_mgr_rva is None),
-                ):
-                    if is_missing:
-                        try:
-                            ptr = reader._read_u64(st.module_base + cand_rva)
-                            cls = reader._read_rtti(ptr, st.module_base, st.size_of_image) if ptr else None
-                            notes.append(f"Candidate {mgr_lbl} @ 0x{cand_rva:X}: RTTI={cls or 'UNVERIFIED'}")
-                        except Exception:
-                            notes.append(f"Candidate {mgr_lbl} @ 0x{cand_rva:X}: RTTI=UNVERIFIED")
+                # Safe read-only RTTI probe for Steam 27.2.1 candidate RVAs only (never probe guessed RVAs on other platforms)
+                if matched.storefront.lower() == "steam":
+                    for mgr_lbl, cand_rva, is_missing in (
+                        ("player_stats_manager", 0x58CDA68, matched.player_stats_mgr_rva is None),
+                        ("injury_manager", 0x58CD818, matched.injury_mgr_rva is None),
+                    ):
+                        if is_missing:
+                            try:
+                                ptr = reader._read_u64(st.module_base + cand_rva)
+                                cls = reader._read_rtti(ptr, st.module_base, st.size_of_image) if ptr else None
+                                notes.append(f"Candidate {mgr_lbl} @ 0x{cand_rva:X}: RTTI={cls or 'UNVERIFIED'}")
+                            except Exception:
+                                notes.append(f"Candidate {mgr_lbl} @ 0x{cand_rva:X}: RTTI=UNVERIFIED")
+                else:
+                    for mgr_lbl, is_missing in (
+                        ("player_stats_manager", matched.player_stats_mgr_rva is None),
+                        ("injury_manager", matched.injury_mgr_rva is None),
+                    ):
+                        if is_missing:
+                            notes.append(f"{mgr_lbl}: UNVERIFIED")
         finally:
             reader.close()
 

@@ -1,0 +1,29 @@
+# FM27 on Xbox / PC Game Pass (FM 27.2.1, package 0.9.2701.0, update of 15 December 2026)
+# Sourced from tozmoz/FMLibreEditor (GNU GPL-3.0), commit 5a27479a37523275df9185dc2c508ec8d6a6391f:
+#   profiles/fm27/gamepass-0.9.2701.0.toml
+# PE signature cross-matched 1:1 with volunteer Game Pass 27.2.1 diagnostic report:
+#   link_timestamp = 0x6B1BD113, size_of_image = 0x178F4000
+#   game_plugin.dll SHA-256 = 5a94c363ea67130d56b714f8cc0f34c593d00fba64554df90834574c89980302
+#
+# SAFETY: Live PA writing is DISABLED (live_write_verified = false) until verified on a live Game Pass 27.2.1 session.
+# Unverified FMAE-only RVAs (player_stats_manager, injury_manager) are intentionally omitted (UNVERIFIED)
+# because Game Pass uses a distinct RVA base (~0x545xxxx vs Steam/Epic ~0x58Cxxxx) and must never be guessed.
+name = "FM27 Game Pass 27.2.1 (Beta Read-Only)"
+edition = 27
+storefront = "gamepass"
+live_write_verified = false
+
+current_date = 0x54019E0
+retirement_manager = 0x5451BB0
+game_ui = 0x545F8B8
+tactics_manager = 0x5451C60
+training_manager = 0x544E420
+
+[plugin]
+size_of_image = 0x178F4000
+link_timestamp = 0x6B1BD113
+
+[arrays]
+players = 0x545ECF8
+staff = 0x545ED40
+clubs = 0x545EEB0

@@ -6,7 +6,7 @@ import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-DIST_ROOT = ROOT / "dist" / "FMAE_v1.1.0-beta.2"
+DIST_ROOT = ROOT / "dist" / "FMAE_v1.1.0-beta.3"
 DIST_FMAE = DIST_ROOT / "FMAE"
 
 
