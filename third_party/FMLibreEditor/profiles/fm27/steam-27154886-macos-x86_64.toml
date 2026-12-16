@@ -1,0 +1,49 @@
+# FM27 on Steam for macOS (app 4530370, build 27154886), the update of 9 December 2026 (version 27.2.0.2531741): the
+# Intel half of the universal game_plugin, which Intel Macs run, and Apple silicon Macs under Rosetta. Found in the
+# file, not read in a running game: __DATA starts 0x70000 further on (0x5D90000), and the code's RIP-relative loads peak
+# as build 26797085's did, with about the same counts: 7,660 at the date (7,631 before), 197 and 181 at the players'
+# begin and end, 19 and 19 at the staff's, 107 and 95 at the clubs' (106 and 94), 66 at the retirement manager's static
+# and 545 at the game's own object's (537). In __DATA the date moved 0xD0 on, the static 0xA0, the arrays 0x150 and the
+# game's own object 0x178.
+name = "FM27 Steam build 27154886 (macOS, Intel)"
+edition = 27
+storefront = "steam"
+
+# The in-game date.
+current_date = 0x5D9D7C0
+
+# The static pointer to the retirement manager, 0x9840 before the date (0x9810 in the builds before): the game's setup
+# stores the RETIREMENT_MANAGER it makes there, right after its constructor, as it stores the tactics manager at
+# 0x5D94050 and the training manager at 0x5D93DB0. The arm64 half's setup does the same with the statics read there
+# in the running game. Its class is checked before it is used.
+retirement_manager = 0x5D93F80
+
+# A static pointer to the game's own object (game_plugin::GAME_UI), 0x1B10 after the players pair (0x1AE8 before):
+# the one place the constructor of GAME, the class GAME_UI is made from, stores the object it makes. The arm64 half's
+# second static (game_plugin+0x5810BA8) is stored by the same code, and moved from 0x1AC8 to 0x1AF0 after its pair.
+# Its class is checked before it is used.
+game_ui = 0x5DBEF98
+
+# game_plugin as mapped in memory: its LC_UUID identifies the build and the architecture.
+[plugin]
+uuid = "523F319A-C8DA-3ECC-AD7F-BCCFAA17FE67"
+
+# RVAs in game_plugin of the (begin, end) pointer pairs of the entity arrays.
+[arrays]
+players = 0x5DBD488
+staff = 0x5DBD4D0
+clubs = 0x5DBD640
+
+# [national_teams] is not here: the places of the national teams were not read on this build, so the National teams
+# tab shows nothing on it (see docs/DEVELOPING.md, National teams).
+
+# What this build lays out otherwise than layout-macos.toml, as the arm64 half does: both halves are laid out alike.
+[layout.club_finance]
+corporate = 0x8AD
+
+[layout.tactics]
+tactics = 0x1008
+current = 0x1020
+
+[layout.familiarity]
+club = 0xC8
