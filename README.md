@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/fmae_banner.png" alt="FM Alantor Evolution Banner" width="760">
+  <img src="assets/fmae_banner.png?v=2" alt="FM Alantor Evolution Banner" width="760">
 </p>
 
 <p align="center">
