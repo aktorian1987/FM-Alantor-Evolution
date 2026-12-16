@@ -15,7 +15,7 @@ import sys
 from datetime import date
 from pathlib import Path
 
-from PySide6.QtCore import QDate, Qt, QTimer
+from PySide6.QtCore import QDate, QStandardPaths, Qt, QTimer
 from PySide6.QtGui import QIcon, QPixmap
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -228,6 +228,8 @@ class MainWindow(QMainWindow):
         self.btn_refresh = QPushButton()
         self.btn_refresh.setObjectName("PrimaryButton")
         self.btn_refresh.clicked.connect(self.refresh_live_connection)
+        self.btn_save_diag = QPushButton()
+        self.btn_save_diag.clicked.connect(lambda _checked=False: self.save_compatibility_report())
 
         gl.addWidget(self.lbl_c_status, 0, 0)
         gl.addWidget(self.lbl_val_status, 0, 1, 1, 5)
@@ -238,6 +240,7 @@ class MainWindow(QMainWindow):
         gl.addWidget(self.lbl_val_plat, 1, 3)
         gl.addWidget(self.lbl_c_date, 1, 4)
         gl.addWidget(self.lbl_val_date, 1, 5)
+        gl.addWidget(self.btn_save_diag, 1, 6)
         gl.addWidget(self.lbl_c_pl, 2, 0)
         gl.addWidget(self.lbl_val_pl, 2, 1)
         lay.addWidget(self.grp_live)
@@ -643,6 +646,7 @@ class MainWindow(QMainWindow):
         self.lbl_c_date.setText(t("lbl_game_date"))
         self.lbl_c_pl.setText(t("lbl_players_live"))
         self.btn_refresh.setText(t("btn_refresh_conn"))
+        self.btn_save_diag.setText(t("btn_save_diag"))
 
         self.grp_pkg.setTitle(t("grp_package"))
         self.lbl_pkg_sel.setText(t("lbl_package"))
@@ -654,8 +658,12 @@ class MainWindow(QMainWindow):
         cur_pkg = self.cmb_package.currentData() or self.settings.v2_package
         self.cmb_package.blockSignals(True)
         self.cmb_package.clear()
-        for pkg in PACKAGE_ORDER:
-            self.cmb_package.addItem(t(f"pkg_{pkg.value}"), pkg.value)
+        self.cmb_package.setToolTip(t("pkg_combo_tooltip"))
+        tip_sfx = t("pkg_tip_suffix")
+        for idx_p, pkg in enumerate(PACKAGE_ORDER):
+            lbl_p = t(f"pkg_{pkg.value}")
+            self.cmb_package.addItem(lbl_p, pkg.value)
+            self.cmb_package.setItemData(idx_p, f"{lbl_p} — {tip_sfx}", Qt.ToolTipRole)
         idx = self.cmb_package.findData(cur_pkg)
         if idx >= 0:
             self.cmb_package.setCurrentIndex(idx)
@@ -783,8 +791,13 @@ class MainWindow(QMainWindow):
     def _render_live_status(self, st: LiveSessionStatus) -> None:
         t = lambda k, **kw: tr(self.lang, k, **kw)
         if st.status_code == "HAZIR" and st.profile is not None:
-            self.lbl_val_status.setText(f"● {t('status_ready')}")
-            self.lbl_val_status.setStyleSheet("color: #22C55E; font-weight: 700; background: transparent;")
+            if getattr(st.profile, "live_write_verified", False):
+                self.lbl_val_status.setText(f"● {t('status_ready')}")
+                self.lbl_val_status.setStyleSheet("color: #22C55E; font-weight: 700; background: transparent;")
+            else:
+                self.lbl_val_status.setText(f"● {t('status_ready_readonly_beta')}")
+                self.lbl_val_status.setStyleSheet("color: #F59E0B; font-weight: 700; background: transparent;")
+                self.btn_apply.setEnabled(False)
             self.lbl_val_ver.setText(st.profile.name)
             self.lbl_val_plat.setText(st.profile.storefront.upper())
             self.lbl_val_date.setText(fmt_date(st.game_date, self.lang))
@@ -798,16 +811,127 @@ class MainWindow(QMainWindow):
                 "DESTEKLENMEYEN_SURUM": "status_unsupported",
                 "BAGLANTI_KESILDI": "status_disconnected",
             }
-            msg = t(code_map.get(st.status_code, "status_waiting"))
+            plat_str = st.profile.storefront.upper() if st.profile else "-"
+            ver_str = st.profile.name if st.profile else "-"
+            if st.status_code == "DESTEKLENMEYEN_SURUM":
+                # Identify real platform & FM version safely (read-only) so the message is informative
+                det_plat, det_ver = self._detect_unsupported_platform_version(st)
+                if det_plat and det_plat != "UNAVAILABLE":
+                    plat_str = det_plat.upper()
+                if det_ver and det_ver != "UNAVAILABLE":
+                    ver_str = det_ver
+                msg = t("status_unsupported_detail", plat=plat_str, ver=ver_str)
+            else:
+                msg = t(code_map.get(st.status_code, "status_waiting"))
             self.lbl_val_status.setText(f"● {msg}")
             col = "#EF3340" if st.status_code == "DESTEKLENMEYEN_SURUM" else "#F59E0B"
             self.lbl_val_status.setStyleSheet(f"color: {col}; font-weight: 700; background: transparent;")
-            self.lbl_val_ver.setText(st.profile.name if st.profile else "-")
-            self.lbl_val_plat.setText(st.profile.storefront.upper() if st.profile else "-")
+            self.lbl_val_ver.setText(ver_str)
+            self.lbl_val_plat.setText(plat_str)
             self.lbl_val_date.setText(fmt_date(st.game_date, self.lang))
             self.lbl_val_pl.setText(fmt_int(st.player_count, self.lang) if st.player_count else "-")
             self.btn_analyze.setEnabled(False)
             self.btn_apply.setEnabled(False)
+
+    def _detect_unsupported_platform_version(self, st: LiveSessionStatus) -> tuple[str, str]:
+        """Read-only platform & FM version lookup for unsupported builds (never forces memory reads)."""
+        if st.profile is not None:
+            return st.profile.storefront.upper(), st.profile.name
+        if st.pid is None or not st.process_name:
+            return "UNKNOWN", "UNAVAILABLE"
+        try:
+            from fmde_diagnostics.collector import Win32ReadOnlyDiagnosticInspector
+
+            insp = Win32ReadOnlyDiagnosticInspector()
+            _, plug, plat, _, ed_type, _ = insp.inspect_process_modules(st.pid, st.process_name)
+            ver = plug.file_version if plug.file_version != "UNAVAILABLE" else plug.product_version
+            if ed_type == "DEMO" and ver != "UNAVAILABLE":
+                ver = f"{ver} (DEMO)"
+            return plat.upper(), ver
+        except Exception:
+            return "UNKNOWN", "UNAVAILABLE"
+
+    @staticmethod
+    def _default_report_dir() -> Path:
+        desk = QStandardPaths.writableLocation(QStandardPaths.DesktopLocation)
+        if desk and Path(desk).is_dir():
+            return Path(desk)
+        fallback = Path.home() / "Desktop"
+        return fallback if fallback.is_dir() else Path.cwd()
+
+    def save_compatibility_report(self, target_dir: Path | str | None = None) -> tuple[Path, Path] | None:
+        """Integrated strictly read-only compatibility diagnostics export (JSON + TXT)."""
+        from PySide6.QtWidgets import QApplication
+        from fmde_diagnostics.collector import run_diagnostics
+
+        interactive = not isinstance(target_dir, (str, Path))
+        t = lambda k, **kw: tr(self.lang, k, **kw)
+
+        if interactive:
+            chosen = QFileDialog.getExistingDirectory(
+                self,
+                t("dlg_diag_dir"),
+                str(self._default_report_dir()),
+            )
+            if not chosen:
+                return None
+            out_dir = Path(chosen)
+        else:
+            out_dir = Path(target_dir)
+
+        self.btn_save_diag.setEnabled(False)
+        self.btn_save_diag.setText(t("btn_save_diag_busy"))
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        QApplication.processEvents()
+        try:
+            rep = run_diagnostics()
+            json_txt = rep.to_json_str()
+            plain_txt = rep.to_text_str()
+            out_dir.mkdir(parents=True, exist_ok=True)
+            jp = out_dir / "FMAE_Diagnostic_Report.json"
+            tp = out_dir / "FMAE_Diagnostic_Report.txt"
+            jp.write_text(json_txt, encoding="utf-8")
+            tp.write_text(plain_txt, encoding="utf-8")
+        except Exception as exc:
+            QApplication.restoreOverrideCursor()
+            self.btn_save_diag.setEnabled(True)
+            self.btn_save_diag.setText(t("btn_save_diag"))
+            if interactive:
+                QMessageBox.critical(
+                    self,
+                    t("dlg_diag_err_title"),
+                    t("dlg_diag_err_body", err=f"{type(exc).__name__}: {exc}"),
+                )
+            else:
+                raise
+            return None
+        finally:
+            if QApplication.overrideCursor() is not None:
+                QApplication.restoreOverrideCursor()
+            self.btn_save_diag.setEnabled(True)
+            self.btn_save_diag.setText(t("btn_save_diag"))
+
+        if interactive:
+            box = QMessageBox(self)
+            box.setIcon(QMessageBox.Information)
+            box.setWindowTitle(t("dlg_diag_saved_title"))
+            box.setText(t("dlg_diag_saved_body", json_path=str(jp), txt_path=str(tp)))
+            btn_open = box.addButton(t("btn_open_folder"), QMessageBox.ActionRole)
+            btn_copy = box.addButton(t("btn_copy_report"), QMessageBox.ActionRole)
+            box.addButton(t("btn_ok"), QMessageBox.AcceptRole)
+            box.exec()
+            clicked_btn = box.clickedButton()
+            if clicked_btn == btn_open:
+                import os
+
+                try:
+                    os.startfile(str(out_dir))
+                except Exception:
+                    pass
+            elif clicked_btn == btn_copy:
+                QApplication.clipboard().setText(plain_txt)
+                QMessageBox.information(self, t("dlg_diag_saved_title"), t("dlg_diag_copied"))
+        return jp, tp
 
     # =========================================================================
     # Analysis & Live PA-Only Application
@@ -913,11 +1037,22 @@ class MainWindow(QMainWindow):
         self.lbl_progress_msg.setText(
             t("prog_done", gained=fmt_int(s["total_gained"], self.lang), lost=fmt_int(s["total_lost"], self.lang), net=net_str, chg=fmt_int(chg, self.lang))
         )
-        can_apply = chg > 0 and not plan.blocked_by_default and (
-            self._last_live_status is not None and self._last_live_status.status_code == "HAZIR"
+        live_ok = bool(self._last_live_status and self._last_live_status.status_code == "HAZIR")
+        write_verified = bool(
+            live_ok
+            and self._last_live_status.profile is not None
+            and getattr(self._last_live_status.profile, "live_write_verified", False)
         )
+        can_apply = chg > 0 and not plan.blocked_by_default and write_verified
         self.btn_apply.setEnabled(can_apply)
-        self.lbl_apply_status.setText(t("lbl_apply_ready", chg=fmt_int(chg, self.lang), cap=plan.package_max_cap, rel=rel_lbl))
+        if live_ok and not write_verified and self._last_live_status.profile is not None:
+            self.lbl_apply_status.setText(
+                t("lbl_apply_readonly_beta", prof=self._last_live_status.profile.name, chg=fmt_int(chg, self.lang))
+            )
+        else:
+            self.lbl_apply_status.setText(
+                t("lbl_apply_ready", chg=fmt_int(chg, self.lang), cap=plan.package_max_cap, rel=rel_lbl)
+            )
 
         self.player_model.set_evaluations(res.evaluations)
         self._refresh_charts()

@@ -229,6 +229,23 @@ class LiveFM27PAWriter:
                 attributes_unchanged_verified=True,
                 elapsed_seconds=round(time.perf_counter() - t0, 3),
             )
+        if not st.profile.live_write_verified:
+            return LivePAWriteReport(
+                status_code="CANLI_YAZMA_KAPALI_BETA",
+                message=(
+                    f"{st.profile.name} için canlı PA yazma güvenlik nedeniyle kapalıdır "
+                    "(salt-okunur beta doğrulama modu). Gerçek canlı doğrulama tamamlanmadan yazma yapılamaz."
+                ),
+                build_name=st.profile.name,
+                session_token=st.session_token or "",
+                requested_count=len(targets),
+                applied_count=0,
+                skipped_count=0,
+                failed_count=len(targets),
+                ca_unchanged_verified=True,
+                attributes_unchanged_verified=True,
+                elapsed_seconds=round(time.perf_counter() - t0, 3),
+            )
         if st.session_token != expected_session_token:
             return LivePAWriteReport(
                 status_code="OTURUM_DEGISTI",

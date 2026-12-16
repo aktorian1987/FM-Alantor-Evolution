@@ -13,7 +13,7 @@ See the `LICENSE` file for the full license text.
 
 ### FMLibreEditor (`tozmoz/FMLibreEditor`)
 - **License:** GNU General Public License v3.0 (`third_party/FMLibreEditor/LICENSE`)
-- **Usage & Modification Notice:** FM27 object layout offset definitions (`offsets.toml`) and build profile format were referenced and adapted for external read-only and PA-only live memory access (`fmde/live_profiles.py`, `fmde/live_memory.py`, `fmde/live_writer.py`) for Epic Games FM27 27.2.0 and 27.2.1 (2026, Cem Alantor).
+- **Usage & Modification Notice:** FM27 object layout offset definitions (`layout.toml`) and build profile format — including Steam 27.2.1 read-only profile `steam-27314995.toml` (commit `16b24d93bfdf0d9e16cc87808c571ce003650bb6`) — were referenced and adapted for external read-only and PA-only live memory access (`fmde/live_profiles.py`, `fmde/live_memory.py`, `fmde/live_writer.py`) for Epic Games FM27 27.2.0/27.2.1 and Steam FM27 27.2.1 Read-Only Beta (2026, Cem Alantor).
 
 ### fmsave (`rhiever/fmsave`)
 - **Copyright:** Copyright (c) 2026 Randal S. Olson
