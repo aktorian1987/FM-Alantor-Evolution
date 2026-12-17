@@ -232,6 +232,7 @@ class DiagnosticReport:
             if wl:
                 lines.append(
                     f"  Live Write Lock         : live_write_verified={wl.get('live_write_verified', False)}, "
+                    f"live_write_enabled={wl.get('live_write_enabled', wl.get('live_write_verified', False))}, "
                     f"apply_locked={wl.get('apply_locked', True)}, rollback_locked={wl.get('rollback_locked', True)}"
                 )
         if self.notes:
@@ -593,8 +594,10 @@ def run_diagnostics(
         try:
             st = reader.probe_status()
             if st.status_code == "HAZIR" and st.module_base and st.size_of_image:
-                if not matched.live_write_verified:
-                    notes.append("Read-only beta profile matched (live PA writing is safely disabled).")
+                if not matched.live_write_enabled:
+                    notes.append("Read-only profile matched (live PA writing is safely disabled).")
+                elif not matched.live_write_verified:
+                    notes.append("RC profile matched: live PA writing is enabled with full safety checks (live write not yet verified in real environment).")
                 # Safe read-only RTTI probe for Steam 27.2.1 candidate RVAs only (never probe guessed RVAs on other platforms)
                 if matched.storefront.lower() == "steam":
                     for mgr_lbl, cand_rva, is_missing in (
@@ -646,8 +649,9 @@ def run_diagnostics(
             "live_write_lock",
             {
                 "live_write_verified": bool(matched.live_write_verified),
-                "apply_locked": not bool(matched.live_write_verified),
-                "rollback_locked": not bool(matched.live_write_verified),
+                "live_write_enabled": bool(matched.live_write_enabled),
+                "apply_locked": not bool(matched.live_write_enabled),
+                "rollback_locked": not bool(matched.live_write_enabled),
             },
         )
         telem.setdefault(

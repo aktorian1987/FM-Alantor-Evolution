@@ -840,6 +840,9 @@ class MainWindow(QMainWindow):
             if getattr(st.profile, "live_write_verified", False):
                 self.lbl_val_status.setText(f"● {t('status_ready')}")
                 self.lbl_val_status.setStyleSheet("color: #22C55E; font-weight: 700; background: transparent;")
+            elif getattr(st.profile, "live_write_enabled", False):
+                self.lbl_val_status.setText(f"● {t('status_ready_rc')}")
+                self.lbl_val_status.setStyleSheet("color: #22C55E; font-weight: 700; background: transparent;")
             else:
                 self.lbl_val_status.setText(f"● {t('status_ready_readonly_beta')}")
                 self.lbl_val_status.setStyleSheet("color: #F59E0B; font-weight: 700; background: transparent;")
@@ -1085,14 +1088,14 @@ class MainWindow(QMainWindow):
             t("prog_done", gained=fmt_int(s["total_gained"], self.lang), lost=fmt_int(s["total_lost"], self.lang), net=net_str, chg=fmt_int(chg, self.lang))
         )
         live_ok = bool(self._last_live_status and self._last_live_status.status_code == "HAZIR")
-        write_verified = bool(
+        write_enabled = bool(
             live_ok
             and self._last_live_status.profile is not None
-            and getattr(self._last_live_status.profile, "live_write_verified", False)
+            and getattr(self._last_live_status.profile, "live_write_enabled", False)
         )
-        can_apply = chg > 0 and not plan.blocked_by_default and write_verified
+        can_apply = chg > 0 and not plan.blocked_by_default and write_enabled
         self.btn_apply.setEnabled(can_apply)
-        if live_ok and not write_verified and self._last_live_status.profile is not None:
+        if live_ok and not write_enabled and self._last_live_status.profile is not None:
             self.lbl_apply_status.setText(
                 t("lbl_apply_readonly_beta", prof=self._last_live_status.profile.name, chg=fmt_int(chg, self.lang))
             )
@@ -1163,20 +1166,27 @@ class MainWindow(QMainWindow):
         lost = sum(abs(e.final_delta_pa) for e in targets if e.final_delta_pa < 0)
         net = gained - lost
         ns = "+" if net > 0 else ("-" if net < 0 else "")
-        confirm = QMessageBox.question(
-            self,
-            tr(self.lang, "dlg_confirm_title"),
-            tr(
-                self.lang,
-                "dlg_confirm_body",
-                pkg=tr(self.lang, f"pkg_{bundle.package_result.plan.package.value}"),
-                chg=fmt_int(len(targets), self.lang),
-                excl=fmt_int(len(excluded), self.lang),
-                gained=fmt_int(gained, self.lang),
-                lost=fmt_int(lost, self.lang),
-                net=f"{ns}{fmt_int(abs(net), self.lang)}",
-            ),
+        body = tr(
+            self.lang,
+            "dlg_confirm_body",
+            pkg=tr(self.lang, f"pkg_{bundle.package_result.plan.package.value}"),
+            chg=fmt_int(len(targets), self.lang),
+            excl=fmt_int(len(excluded), self.lang),
+            gained=fmt_int(gained, self.lang),
+            lost=fmt_int(lost, self.lang),
+            net=f"{ns}{fmt_int(abs(net), self.lang)}",
         )
+        if (
+            bundle.live_status is not None
+            and bundle.live_status.profile is not None
+            and not getattr(bundle.live_status.profile, "live_write_verified", False)
+        ):
+            body += "\n\n" + tr(
+                self.lang,
+                "dlg_confirm_backup_warn",
+                plat=bundle.live_status.profile.storefront.upper(),
+            )
+        confirm = QMessageBox.question(self, tr(self.lang, "dlg_confirm_title"), body)
         if confirm != QMessageBox.Yes:
             return
 

@@ -3,13 +3,13 @@
 #   profiles/fm27/steam-27314995.toml
 # PE signature cross-matched with volunteer Steam Full 27.2.1 diagnostic report (0x6B1BD38E / 0x188FF000).
 #
-# SAFETY: Live PA writing is DISABLED (live_write_verified = false) until verified on a live Steam 27.2.1 session.
-# Unverified FMAE-only RVAs (candidate player_stats_manager = 0x58CDA68, candidate injury_manager = 0x58CD818)
-# are intentionally omitted until verified via read-only RTTI on Steam 27.2.1.
-name = "FM27 Steam 27.2.1 (Beta Read-Only)"
+# RC.1: Usage permission enabled (live_write_enabled = true) with all PA writer safety checks active;
+# technical live-write verification remains honest (live_write_verified = false) until verified on live Steam.
+name = "FM27 Steam 27.2.1 (RC)"
 edition = 27
 storefront = "steam"
 live_write_verified = false
+live_write_enabled = true
 
 current_date = 0x5884560
 retirement_manager = 0x58CD820

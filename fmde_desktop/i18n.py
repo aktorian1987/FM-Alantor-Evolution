@@ -38,6 +38,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "status_unsupported": "Desteklenmeyen FM27 sürümü — canlı yazma güvenlik nedeniyle kapalı.",
         "status_unsupported_detail": "Desteklenmeyen FM27 sürümü ({plat} • {ver}) — canlı yazma güvenlik nedeniyle kapalı.",
         "status_ready": "Canlı bağlantı hazır",
+        "status_ready_rc": "Canlı bağlantı hazır (RC — İlk PA uygulamasından önce kariyer yedeği önerilir)",
         "status_ready_readonly_beta": "Canlı bağlantı hazır (Salt-Okunur Beta — PA Yazma Kapalı)",
         "status_disconnected": "FM27 bağlantısı kesildi — yeniden açıldığında otomatik bağlanılır.",
         "status_checking": "FM27 bağlantısı kontrol ediliyor...",
@@ -83,6 +84,10 @@ STRINGS: dict[str, dict[str, str]] = {
         "lbl_apply_ready": "Uygulamaya hazır: {chg} oyuncu değişecek (Etkin Sınır: ±{cap} PA, {rel}).",
         "lbl_apply_stale": "Bağlantı veya oyun oturumu değişti; güvenlik nedeniyle eski önizleme geçersiz kılındı. Yeniden analiz edin.",
         "dlg_confirm_title": "Canlı PA Güncellemesini Onayla",
+        "dlg_confirm_backup_warn": (
+            "Uyarı ({plat}): Bu platformda canlı PA yazma henüz gerçek ortamda doğrulanmamıştır. "
+            "İlk PA uygulamasından önce kariyerinizin yedeğini almanız önerilir."
+        ),
         "dlg_confirm_body": (
             "Paket: {pkg}\n"
             "Güncellenecek oyuncu: {chg} (hariç tutulan: {excl})\n"
@@ -244,6 +249,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "status_unsupported": "Unsupported FM27 build — live PA writing is safely disabled.",
         "status_unsupported_detail": "Unsupported FM27 build ({plat} • {ver}) — live PA writing is safely disabled.",
         "status_ready": "Live connection ready",
+        "status_ready_rc": "Live connection ready (RC — Career backup recommended before first PA apply)",
         "status_ready_readonly_beta": "Live connection ready (Read-Only Beta — PA Write Disabled)",
         "status_disconnected": "FM27 disconnected — will reconnect automatically when reopened.",
         "status_checking": "Checking FM27 connection...",
@@ -289,6 +295,10 @@ STRINGS: dict[str, dict[str, str]] = {
         "lbl_apply_ready": "Ready to apply: {chg} players will be updated (Effective Cap: ±{cap} PA, {rel}).",
         "lbl_apply_stale": "Connection or game session changed; previous preview was invalidated for safety. Please re-analyze.",
         "dlg_confirm_title": "Confirm Live PA Update",
+        "dlg_confirm_backup_warn": (
+            "Notice ({plat}): Live PA writing on this platform has not yet been verified in a real environment. "
+            "We recommend backing up your career save before your first PA apply."
+        ),
         "dlg_confirm_body": (
             "Package: {pkg}\n"
             "Players to update: {chg} (user excluded: {excl})\n"

@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import hashlib
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Callable
 
@@ -223,16 +223,24 @@ class LiveGameDataProvider:
             data_sources["active_injuries"] = "UNVERIFIED"
             self.last_injury_verified = False
 
-        # Historical injury records (`INJURY_MANAGER + 0xD0`) remain separate and verified only via INJURY_MANAGER
+        # Historical injury records (`INJURY_MANAGER + 0xD0`) remain separate and verified only via INJURY_MANAGER.
+        # Report ALL matched historical injury players separately from recent-12m severe (sev>=2) unverified-duration
+        # protection so multi-year career history does not inflate current-season `unverified_injury_players`.
         if im_rva is not None:
             hist_recs, _ = self.reader.read_injury_history_readonly(status, resolved_im_rva=im_rva)
+            all_past_uids: set[int] = set()
+            gdate_ref = status.game_date
+            cutoff = (gdate_ref - timedelta(days=365)) if gdate_ref is not None else None
             for r in hist_recs:
+                u = snap.pidx_to_uid.get(r.player_row_id)
+                if u is None:
+                    continue
+                all_past_uids.add(u)
                 if r.severity_code >= 2:
-                    u = snap.pidx_to_uid.get(r.player_row_id)
-                    if u is not None:
+                    if cutoff is None or r.injury_date is None or (cutoff <= r.injury_date <= gdate_ref):
                         unver_inj_uids.add(u)
             data_sources["past_injuries"] = im_src if hist_recs else "UNVERIFIED"
-            self.last_read_stats["past_injury_players"] = len(unver_inj_uids)
+            self.last_read_stats["past_injury_players"] = len(all_past_uids)
         else:
             data_sources["past_injuries"] = "UNVERIFIED"
             self.last_read_stats["past_injury_players"] = 0

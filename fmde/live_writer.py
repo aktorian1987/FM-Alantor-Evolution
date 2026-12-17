@@ -229,12 +229,12 @@ class LiveFM27PAWriter:
                 attributes_unchanged_verified=True,
                 elapsed_seconds=round(time.perf_counter() - t0, 3),
             )
-        if not st.profile.live_write_verified:
+        if not st.profile.live_write_enabled:
             return LivePAWriteReport(
                 status_code="CANLI_YAZMA_KAPALI_BETA",
                 message=(
                     f"{st.profile.name} için canlı PA yazma güvenlik nedeniyle kapalıdır "
-                    "(salt-okunur beta doğrulama modu). Gerçek canlı doğrulama tamamlanmadan yazma yapılamaz."
+                    "(yazma izni kapalı profil)."
                 ),
                 build_name=st.profile.name,
                 session_token=st.session_token or "",
@@ -398,10 +398,10 @@ class LiveFM27PAWriter:
         st = self._reader.probe_status()
         if st.status_code != "HAZIR" or st.profile is None or st.pid is None:
             return LivePARollbackReport("GERI_ALMA_REDDEDILDI", st.message, len(applied_items), 0, 0, len(applied_items))
-        if not st.profile.live_write_verified:
+        if not st.profile.live_write_enabled:
             return LivePARollbackReport(
                 "GERI_ALMA_REDDEDILDI",
-                f"{st.profile.name} için canlı yazma/geri alma güvenlik nedeniyle kapalıdır (salt-okunur beta modu).",
+                f"{st.profile.name} için canlı yazma/geri alma güvenlik nedeniyle kapalıdır (yazma izni kapalı profil).",
                 len(applied_items), 0, 0, len(applied_items),
             )
         if expected_session_token and st.session_token != expected_session_token:

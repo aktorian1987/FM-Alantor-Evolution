@@ -282,8 +282,9 @@ class FMDEV2Service:
             },
             "live_write_lock": {
                 "live_write_verified": bool(st.profile and st.profile.live_write_verified),
-                "apply_locked": not bool(st.profile and st.profile.live_write_verified),
-                "rollback_locked": not bool(st.profile and st.profile.live_write_verified),
+                "live_write_enabled": bool(st.profile and st.profile.live_write_enabled),
+                "apply_locked": not bool(st.profile and st.profile.live_write_enabled),
+                "rollback_locked": not bool(st.profile and st.profile.live_write_enabled),
             },
         }
         return V2PreviewBundle(

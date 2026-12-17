@@ -42,6 +42,7 @@ class LiveBuildProfile:
     player_stats_mgr_rva: int | None = None
     injury_mgr_rva: int | None = None
     live_write_verified: bool = False
+    live_write_enabled: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -143,6 +144,7 @@ def load_windows_profiles(profiles_dir: Path | None = None) -> list[LiveBuildPro
                     player_stats_mgr_rva=int(data["player_stats_manager"]) if "player_stats_manager" in data else None,
                     injury_mgr_rva=int(data["injury_manager"]) if "injury_manager" in data else None,
                     live_write_verified=bool(data.get("live_write_verified", False)),
+                    live_write_enabled=bool(data.get("live_write_enabled", data.get("live_write_verified", False))),
                 )
             )
     return profiles
