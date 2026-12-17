@@ -110,6 +110,8 @@ class DiagnosticReport:
     loaded_profile_count: int
     known_profiles_for_platform: list[dict[str, Any]] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
+    # Aggregate privacy-safe multi-platform data & analysis telemetry (NO individual player records)
+    analysis_telemetry: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -173,6 +175,64 @@ class DiagnosticReport:
                 lines.append(
                     f"  - {kp['name']} ({kp['profile_file']}): "
                     f"ts={kp['link_timestamp_hex']}, size={kp['size_of_image_hex']}"
+                )
+        if self.analysis_telemetry:
+            lines.append("")
+            lines.append("[6] MULTI-PLATFORM DATA SOURCES & AGGREGATE ANALYSIS SUMMARY")
+            ds = self.analysis_telemetry.get("data_sources") or {}
+            if ds:
+                lines.append(
+                    "  Data Sources            : "
+                    + ", ".join(f"{k}={v}" for k, v in ds.items())
+                )
+            prs = self.analysis_telemetry.get("player_read_summary") or {}
+            if prs:
+                lines.append(
+                    f"  Player Read Summary     : scanned={prs.get('scanned', 0)}, valid={prs.get('valid', 0)}, "
+                    f"skipped_rtti={prs.get('skipped_rtti', 0)}, skipped_invalid={prs.get('skipped_invalid', 0)}, "
+                    f"duplicate_uid={prs.get('duplicate_uid', 0)}"
+                )
+            sc = self.analysis_telemetry.get("stats_coverage") or {}
+            if sc:
+                lines.append(
+                    f"  Stats Coverage          : league={sc.get('current_season_league', 0)}, "
+                    f"cup={sc.get('current_season_cup', 0)}, cont={sc.get('current_season_continental', 0)}, "
+                    f"overall={sc.get('current_season_overall', 0)}, "
+                    f"history_players={sc.get('history_players', 0)}, history_rows={sc.get('history_rows', 0)}"
+                )
+            ic = self.analysis_telemetry.get("injury_coverage") or {}
+            if ic:
+                lines.append(
+                    f"  Injury Coverage         : active_players={ic.get('active_injury_players', 0)}, "
+                    f"past_players={ic.get('past_injury_players', 0)}, "
+                    f"unverified_players={ic.get('unverified_injury_players', 0)}, "
+                    f"verified={ic.get('injury_data_verified', False)}"
+                )
+            tm = self.analysis_telemetry.get("timing") or {}
+            if tm:
+                lines.append(
+                    f"  Timing (seconds)        : data_collection={tm.get('data_collection_seconds', 0.0)}s, "
+                    f"analysis={tm.get('analysis_seconds', 0.0)}s"
+                )
+            es = self.analysis_telemetry.get("evaluation_scope") or {}
+            if es:
+                lines.append(
+                    f"  Evaluation Scope        : package={es.get('selected_package', '-')}, "
+                    f"cap=+-{es.get('effective_cap', '-')}, reliability={es.get('reliability', '-')}, "
+                    f"seasons={es.get('seasons_evaluated', [])}"
+                )
+            pa = self.analysis_telemetry.get("aggregate_pa_summary") or {}
+            if pa:
+                lines.append(
+                    f"  Aggregate PA Results    : evaluated={pa.get('evaluated', 0)}, up={pa.get('up', 0)}, "
+                    f"down={pa.get('down', 0)}, unchanged={pa.get('unchanged', 0)}, skipped={pa.get('skipped', 0)}, "
+                    f"gained=+{pa.get('total_gained', 0)}, lost=-{pa.get('total_lost', 0)}, net={pa.get('net_pa', 0)}"
+                )
+            wl = self.analysis_telemetry.get("live_write_lock") or {}
+            if wl:
+                lines.append(
+                    f"  Live Write Lock         : live_write_verified={wl.get('live_write_verified', False)}, "
+                    f"apply_locked={wl.get('apply_locked', True)}, rollback_locked={wl.get('rollback_locked', True)}"
                 )
         if self.notes:
             lines.append("")
@@ -429,6 +489,7 @@ def run_diagnostics(
     inspector: DiagnosticInspector | None = None,
     memory_backend: MemoryBackend | None = None,
     profiles: list[LiveBuildProfile] | None = None,
+    analysis_telemetry: dict[str, Any] | None = None,
 ) -> DiagnosticReport:
     """Execute full strictly read-only FM27 compatibility diagnostics."""
     now_utc = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
@@ -469,6 +530,7 @@ def run_diagnostics(
             player_count_readable="UNAVAILABLE",
             loaded_profile_count=len(all_profiles),
             notes=["Start Football Manager 27 (and optionally load a career) before running diagnostics."],
+            analysis_telemetry=dict(analysis_telemetry or {}),
         )
 
     pid, proc_name = found
@@ -579,11 +641,30 @@ def run_diagnostics(
 
         detected_ver = fm_ver_from_plugin if fm_ver_from_plugin != "UNAVAILABLE" else matched.name
 
+        telem = dict(analysis_telemetry or {})
+        telem.setdefault(
+            "live_write_lock",
+            {
+                "live_write_verified": bool(matched.live_write_verified),
+                "apply_locked": not bool(matched.live_write_verified),
+                "rollback_locked": not bool(matched.live_write_verified),
+            },
+        )
+        telem.setdefault(
+            "data_sources",
+            {
+                "players_and_stats": "VERIFIED" if probe_code == "HAZIR" else "UNVERIFIED",
+                "playing_history": "VERIFIED_PROFILE" if matched.player_stats_mgr_rva is not None else "UNVERIFIED",
+                "active_injuries": "VERIFIED_PROFILE" if matched.injury_mgr_rva is not None else "UNVERIFIED",
+                "past_injuries": "VERIFIED_PROFILE" if matched.injury_mgr_rva is not None else "UNVERIFIED",
+            },
+        )
+
         return DiagnosticReport(
             tool_name=DIAG_APP_NAME,
             tool_version=DIAG_VERSION,
             fmae_target_version=FMAE_TARGET_VERSION,
-            report_schema_version="1.1",
+            report_schema_version="1.2",
             generated_utc=now_utc,
             readonly_mode=True,
             network_used=False,
@@ -612,6 +693,7 @@ def run_diagnostics(
             loaded_profile_count=len(all_profiles),
             known_profiles_for_platform=known_for_plat,
             notes=notes,
+            analysis_telemetry=telem,
         )
 
     # Unmatched build: NEVER force an unverified memory profile!

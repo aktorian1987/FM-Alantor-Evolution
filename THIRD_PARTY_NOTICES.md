@@ -13,7 +13,11 @@ See the `LICENSE` file for the full license text.
 
 ### FMLibreEditor (`tozmoz/FMLibreEditor`)
 - **License:** GNU General Public License v3.0 (`third_party/FMLibreEditor/LICENSE`)
-- **Usage & Modification Notice:** FM27 object layout offset definitions (`layout.toml`) and build profile format — including Steam 27.2.1 read-only profile `steam-27314995.toml` (commit `16b24d93bfdf0d9e16cc87808c571ce003650bb6`) and Game Pass 27.2.1 read-only profile `gamepass-0.9.2701.0.toml` (commit `5a27479a37523275df9185dc2c508ec8d6a6391f`) — were referenced and adapted for external read-only and PA-only live memory access (`fmde/live_profiles.py`, `fmde/live_memory.py`, `fmde/live_writer.py`) for Epic Games FM27 27.2.0/27.2.1, Steam FM27 27.2.1 Read-Only Beta, and Game Pass FM27 27.2.1 Read-Only Beta (2026, Cem Alantor).
+- **Usage & Modification Notice:** FM27 object layout offset definitions (`layout.toml`, including per-player injury record offset `+0xF8`) and build profile format — including Steam 27.2.1 read-only profile `steam-27314995.toml` (commit `16b24d93bfdf0d9e16cc87808c571ce003650bb6`) and Game Pass 27.2.1 read-only profile `gamepass-0.9.2701.0.toml` (commit `5a27479a37523275df9185dc2c508ec8d6a6391f`) — were referenced and adapted for external read-only and PA-only live memory access (`fmde/live_profiles.py`, `fmde/live_memory.py`, `fmde/live_writer.py`) for Epic Games FM27 27.2.0/27.2.1, Steam FM27 27.2.1 Read-Only Beta, and Game Pass FM27 27.2.1 Read-Only Beta (2026, Cem Alantor).
+
+### FM OpenEditor (`ElMariones/FM_EDITOR`)
+- **License:** GNU General Public License v3.0 (`third_party/FM_EDITOR/LICENSE`)
+- **Usage & Modification Notice:** FM27 per-player active injury holder documentation (`addresses.md`: active injuries vector `+0x00` under `ACTUAL_PLAYER + 0xF8`) and RTTI class-name discovery concepts were referenced for FMAE's platform-independent read-only active injury reader (`fmde/live_profiles.py`, `fmde/live_memory.py`) (2026, Cem Alantor).
 
 ### fmsave (`rhiever/fmsave`)
 - **Copyright:** Copyright (c) 2026 Randal S. Olson

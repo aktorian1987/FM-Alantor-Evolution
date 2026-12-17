@@ -69,6 +69,12 @@ class LiveGameDataProvider:
         self.verify_rtti = verify_rtti
         self.last_status: LiveSessionStatus | None = None
         self.last_read_stats: dict[str, int] = {}
+        self.last_data_sources: dict[str, str] = {}
+        self.last_active_injuries: dict[int, list[tuple[date, date]]] = {}
+        self.last_past_injuries: dict[int, list[tuple[date, date]]] = {}
+        self.last_unverified_injury_uids: set[int] = set()
+        self.last_injury_verified: bool = False
+        self.last_collection_seconds: float = 0.0
 
     def probe_status(self) -> LiveSessionStatus:
         self.last_status = self.reader.probe_status()
@@ -102,23 +108,40 @@ class LiveGameDataProvider:
     ) -> tuple[CareerIdentity, dict[int, date]]:
         return self.resolve_career_identity(explicit_career_id), {}
 
-    def load_all(self, cancel_cb: Callable[[], bool] | None = None) -> LoadedSaveData:
-        return self.load_snapshot(cancel_cb=cancel_cb)
+    def load_all(
+        self,
+        cancel_cb: Callable[[], bool] | None = None,
+        progress_cb: Callable[[int, str], None] | None = None,
+    ) -> LoadedSaveData:
+        return self.load_snapshot(cancel_cb=cancel_cb, progress_cb=progress_cb)
 
-    def load_snapshot(self, cancel_cb: Callable[[], bool] | None = None) -> LoadedSaveData:
+    def load_snapshot(
+        self,
+        cancel_cb: Callable[[], bool] | None = None,
+        progress_cb: Callable[[int, str], None] | None = None,
+    ) -> LoadedSaveData:
+        import time
+
+        t0 = time.perf_counter()
         status = self.probe_status()
         if status.status_code != "HAZIR" or status.profile is None:
             raise LiveConnectionError(status.status_code, status.message)
         if cancel_cb and cancel_cb():
             raise LiveConnectionError("IPTAL_EDILDI", "Canlı okuma kullanıcı tarafından iptal edildi.")
 
-        live_players, live_stat_rows, comp_by_uid, stats = self.reader.read_players_and_stats_readonly(
-            status, verify_rtti=self.verify_rtti, include_dual_players=True, read_season_stats=True
+        snap = self.reader.read_full_snapshot_single_pass(
+            status,
+            verify_rtti=self.verify_rtti,
+            include_dual_players=True,
+            read_season_stats=True,
+            read_per_player_injuries=True,
+            cancel_cb=cancel_cb,
+            progress_cb=progress_cb,
         )
-        self.last_read_stats = stats
+        live_players = snap.players
+        live_stat_rows = snap.stat_rows
+        self.last_read_stats = dict(snap.stats)
 
-        # Pure Live mode populates `season_stats_rows` from `*(ACTUAL_PLAYER + 0x108)`
-        # AND `season_history_rows` from `PLAYER_STATS_MANAGER` + `player_stats_hist_dt.cmt` (FMD-010.7)!
         season_history_rows: list = []
         season_stats_rows: list = live_stat_rows
         active_club_uids: set[int] = {p.club_uid for p in live_players if p.club_uid is not None}
@@ -128,25 +151,99 @@ class LiveGameDataProvider:
             if p.club_uid is not None and p.club_reputation is not None
         }
         warnings: list[str] = []
+        data_sources: dict[str, str] = {
+            "players_and_stats": "VERIFIED",
+            "playing_history": "UNVERIFIED",
+            "active_injuries": "UNVERIFIED",
+            "past_injuries": "UNVERIFIED",
+        }
+
+        if progress_cb:
+            progress_cb(74, "live_read")
 
         if self.companion_save_path and self.companion_save_path.is_file():
             off = OfflineSaveDataProvider(self.companion_save_path).load_all()
             season_history_rows = off.season_history_rows
+            data_sources["playing_history"] = "VERIFIED_COMPANION_SAVE"
             warnings.append(
                 "Eşlik eden kayıt sağlandı: mevcut sezon performansı canlı bellekten (+0x108), "
                 "geçmiş tamamlanmış sezon geçmişi referans kayıttan okundu."
             )
         else:
-            live_hist_rows, hist_stats = self.reader.read_playing_history_readonly(
-                status, verify_rtti=self.verify_rtti
-            )
-            season_history_rows = live_hist_rows
-            self.last_read_stats.update({f"history_{k}": v for k, v in hist_stats.items()})
+            psm_rva, psm_src = self.reader.resolve_player_stats_manager_rva(status)
+            if psm_rva is not None:
+                live_hist_rows, hist_stats = self.reader.read_playing_history_readonly(
+                    status,
+                    verify_rtti=self.verify_rtti,
+                    precomputed_selectors=snap.history_selectors,
+                    resolved_psm_rva=psm_rva,
+                )
+                season_history_rows = live_hist_rows
+                self.last_read_stats.update({f"history_{k}": v for k, v in hist_stats.items()})
+                data_sources["playing_history"] = psm_src if live_hist_rows else f"{psm_src}_EMPTY"
+            else:
+                self.last_read_stats.update({"history_players_with_history": 0, "history_total_rows": 0, "history_lists_total": 0})
+                data_sources["playing_history"] = "UNVERIFIED"
             warnings.append(
-                "Tam Canlı Bellek Modu (Seçenek A — enjeksiyonsuz): Oyuncular, mevcut sezon "
-                "istatistikleri (+0x108) ve geçmiş tamamlanmış sezonlar (PLAYER_STATS_MANAGER) "
-                "doğrudan çalışan fm.exe oturumundan okundu."
+                f"Tam Canlı Bellek Modu (tek geçişli salt-okunur): geçmiş sezon kaynağı={data_sources['playing_history']}."
             )
+
+        if cancel_cb and cancel_cb():
+            raise LiveConnectionError("IPTAL_EDILDI", "Canlı okuma kullanıcı tarafından iptal edildi.")
+        if progress_cb:
+            progress_cb(82, "live_read")
+
+        # Unified platform-independent active injury standard (`ACTUAL_PLAYER + 0xF8 -> +0x00`),
+        # distinguishing verified absence (null/empty holder) from unreadable memory.
+        # Legacy `INJURY_MANAGER` reader is preserved for historical sev>=2 protection (`+0xD0`)
+        # and as fallback if per-player injury holders are unreadable.
+        valid_players = self.last_read_stats.get("valid", 0)
+        unreadable_holders = self.last_read_stats.get("injury_holders_unreadable", 0)
+        per_player_inj_readable = valid_players > 0 and (unreadable_holders / valid_players) < 0.05
+
+        active_inj: dict[int, list[tuple[date, date]]] = {}
+        past_inj: dict[int, list[tuple[date, date]]] = {}
+        unver_inj_uids: set[int] = set()
+        im_rva, im_src = self.reader.resolve_injury_manager_rva(status)
+
+        if per_player_inj_readable:
+            active_inj = dict(snap.per_player_active_injuries)
+            data_sources["active_injuries"] = "VERIFIED_PLAYER_OBJ"
+            self.last_injury_verified = True
+        elif im_rva is not None:
+            active_inj, _ = self.reader.read_injury_intervals_readonly(
+                status,
+                verify_rtti=self.verify_rtti,
+                precomputed_pidx_to_uid=snap.pidx_to_uid,
+                resolved_im_rva=im_rva,
+            )
+            data_sources["active_injuries"] = im_src
+            self.last_injury_verified = True
+        else:
+            data_sources["active_injuries"] = "UNVERIFIED"
+            self.last_injury_verified = False
+
+        # Historical injury records (`INJURY_MANAGER + 0xD0`) remain separate and verified only via INJURY_MANAGER
+        if im_rva is not None:
+            hist_recs, _ = self.reader.read_injury_history_readonly(status, resolved_im_rva=im_rva)
+            for r in hist_recs:
+                if r.severity_code >= 2:
+                    u = snap.pidx_to_uid.get(r.player_row_id)
+                    if u is not None:
+                        unver_inj_uids.add(u)
+            data_sources["past_injuries"] = im_src if hist_recs else "UNVERIFIED"
+            self.last_read_stats["past_injury_players"] = len(unver_inj_uids)
+        else:
+            data_sources["past_injuries"] = "UNVERIFIED"
+            self.last_read_stats["past_injury_players"] = 0
+
+        self.last_read_stats["active_injury_players"] = len(active_inj)
+        self.last_read_stats["unverified_injury_players"] = len(unver_inj_uids)
+        self.last_active_injuries = active_inj
+        self.last_past_injuries = past_inj
+        self.last_unverified_injury_uids = unver_inj_uids
+        self.last_data_sources = data_sources
+        self.last_collection_seconds = round(time.perf_counter() - t0, 3)
 
         gdate = status.game_date or date.today()
         meta = SaveMetadata(

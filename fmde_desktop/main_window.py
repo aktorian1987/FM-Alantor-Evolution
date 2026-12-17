@@ -209,6 +209,21 @@ class MainWindow(QMainWindow):
         title_col.addWidget(self.lbl_brand_slogan)
         hl.addLayout(title_col)
         hl.addStretch()
+
+        # Top-right quick TR / EN language switcher (preserves red-black theme & analysis state)
+        lang_box = QHBoxLayout()
+        lang_box.setSpacing(4)
+        self.btn_lang_tr = QPushButton("TR")
+        self.btn_lang_tr.setFixedSize(42, 30)
+        self.btn_lang_tr.setCursor(Qt.PointingHandCursor)
+        self.btn_lang_tr.clicked.connect(lambda _c=False: self._on_quick_lang_clicked("tr"))
+        self.btn_lang_en = QPushButton("EN")
+        self.btn_lang_en.setFixedSize(42, 30)
+        self.btn_lang_en.setCursor(Qt.PointingHandCursor)
+        self.btn_lang_en.clicked.connect(lambda _c=False: self._on_quick_lang_clicked("en"))
+        lang_box.addWidget(self.btn_lang_tr)
+        lang_box.addWidget(self.btn_lang_en)
+        hl.addLayout(lang_box)
         lay.addWidget(hdr)
 
         # 1. Live Connection Group
@@ -627,8 +642,39 @@ class MainWindow(QMainWindow):
         self.settings.save()
         self.apply_language(new_lang)
 
+    def _update_quick_lang_buttons(self) -> None:
+        active_ss = (
+            "QPushButton { background: #EF3340; color: #FFFFFF; border: 1px solid #EF3340; "
+            "border-radius: 5px; font-weight: 700; padding: 0px; }"
+        )
+        idle_ss = (
+            "QPushButton { background: #1A1A1E; color: #A1A1AA; border: 1px solid #32323A; "
+            "border-radius: 5px; font-weight: 600; padding: 0px; } "
+            "QPushButton:hover { border-color: #EF3340; color: #FFFFFF; }"
+        )
+        if hasattr(self, "btn_lang_tr") and hasattr(self, "btn_lang_en"):
+            self.btn_lang_tr.setStyleSheet(active_ss if self.lang == "tr" else idle_ss)
+            self.btn_lang_en.setStyleSheet(active_ss if self.lang == "en" else idle_ss)
+
+    def _on_quick_lang_clicked(self, lang: str) -> None:
+        if lang not in ("tr", "en") or lang == self.lang:
+            return
+        self.settings.language = lang
+        try:
+            self.settings.save()
+        except Exception:
+            pass
+        if hasattr(self, "cmb_lang"):
+            self.cmb_lang.blockSignals(True)
+            idx = self.cmb_lang.findData(lang)
+            if idx >= 0:
+                self.cmb_lang.setCurrentIndex(idx)
+            self.cmb_lang.blockSignals(False)
+        self.apply_language(lang)
+
     def apply_language(self, lang: str) -> None:
         self.lang = lang
+        self._update_quick_lang_buttons()
         t = lambda k, **kw: tr(lang, k, **kw)
 
         self.setWindowTitle(t("window_title", ver=APP_VERSION))
@@ -884,7 +930,8 @@ class MainWindow(QMainWindow):
         QApplication.setOverrideCursor(Qt.WaitCursor)
         QApplication.processEvents()
         try:
-            rep = run_diagnostics()
+            telem = self.current_bundle.telemetry if self.current_bundle is not None else None
+            rep = run_diagnostics(analysis_telemetry=telem)
             json_txt = rep.to_json_str()
             plain_txt = rep.to_text_str()
             out_dir.mkdir(parents=True, exist_ok=True)

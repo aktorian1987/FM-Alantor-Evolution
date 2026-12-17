@@ -8,4 +8,4 @@ DIAG_DEVELOPER = "Cem Alantor"
 try:
     from fmde_desktop import APP_VERSION as FMAE_TARGET_VERSION
 except Exception:
-    FMAE_TARGET_VERSION = "1.1.0-beta.3"
+    FMAE_TARGET_VERSION = "1.1.0-beta.5"

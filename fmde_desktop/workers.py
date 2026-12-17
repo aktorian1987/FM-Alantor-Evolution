@@ -65,7 +65,7 @@ class FMAELiveAnalyzeWorker(QThread):
             if self._cancel_flag:
                 self.cancelled.emit("cancelled")
                 return
-            self.progress.emit(25, "live_read")
+            self.progress.emit(10, "live_read")
             pkg = DevelopmentPackage(self._package_code)
             bundle = self._service.preview_live_stateless(
                 package=pkg,
@@ -73,6 +73,8 @@ class FMAELiveAnalyzeWorker(QThread):
                 custom_end_date=self._custom_end,
                 config=self._v2_config,
                 provider=self._provider,
+                cancel_cb=lambda: self._cancel_flag,
+                progress_cb=lambda pct, stage: self.progress.emit(pct, stage),
             )
             if self._cancel_flag:
                 self.cancelled.emit("cancelled")
@@ -80,7 +82,10 @@ class FMAELiveAnalyzeWorker(QThread):
             self.progress.emit(100, "done")
             self.finished_ok.emit(bundle)
         except Exception as exc:
-            self.failed.emit(f"{type(exc).__name__}: {exc}")
+            if self._cancel_flag or "IPTAL_EDILDI" in str(exc):
+                self.cancelled.emit("cancelled")
+            else:
+                self.failed.emit(f"{type(exc).__name__}: {exc}")
 
 
 class FMAELiveApplyWorker(QThread):

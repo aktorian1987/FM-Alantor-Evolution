@@ -49,6 +49,7 @@ class LiveObjectLayout:
     """Stable field offsets inside FM27 `game_plugin.dll` heap objects."""
 
     # db::ACTUAL_PLAYER offsets
+    player_injuries: int = 0xF8
     player_stats: int = 0x108
     player_uid: int = 0x294
     player_ca: int = 0x264
@@ -64,6 +65,13 @@ class LiveObjectLayout:
     player_history_selector: int = 0x374
     player_left_last_club: int = 0x3A4
     player_person_shift_dual: int = 0xF8
+
+    # Per-player injury holder & entry offsets (FMLibreEditor layout.toml & FM OpenEditor addresses.md, GPL-3.0)
+    injury_holder_active: int = 0x00
+    injury_holder_past: int = 0x68
+    injury_entry_started: int = 0x20
+    injury_entry_longest: int = 0x28
+    injury_entry_shortest: int = 0x2A
 
     # Live current-season stat pointer slots inside *(ACTUAL_PLAYER + 0x108)
     stats_slot_non_comp: int = 0x20
@@ -148,12 +156,14 @@ def load_object_layout(profiles_dir: Path | None = None) -> LiveObjectLayout:
         return LiveObjectLayout()
     data = tomllib.loads(lpath.read_text(encoding="utf-8"))
     pl = data.get("player") or {}
+    inj = data.get("injury") or {}
     gm = data.get("game") or {}
     cl = data.get("cluster") or {}
     tm = data.get("team") or {}
     cb = data.get("club") or {}
     cp = data.get("competition") or {}
     return LiveObjectLayout(
+        player_injuries=int(pl.get("injuries", 0xF8)),
         player_uid=int(pl.get("uid", 0x294)),
         player_ca=int(pl.get("current_ability", 0x264)),
         player_pa=int(pl.get("potential_ability", 0x266)),
@@ -165,6 +175,9 @@ def load_object_layout(profiles_dir: Path | None = None) -> LiveObjectLayout:
         player_first_name=int(pl.get("first_name", 0x2D8)),
         player_last_name=int(pl.get("last_name", 0x2E0)),
         player_common_name=int(pl.get("common_name", 0x2E8)),
+        injury_entry_started=int(inj.get("started", 0x20)),
+        injury_entry_longest=int(inj.get("longest", 0x28)),
+        injury_entry_shortest=int(inj.get("shortest", 0x2A)),
         game_ui_loads=int(gm.get("loads", 0x100)),
         cluster_current_date_rel=int(cl.get("current_date", 0x848)),
         team_club=int(tm.get("club", 0x30)),
