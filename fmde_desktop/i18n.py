@@ -25,14 +25,37 @@ STRINGS: dict[str, dict[str, str]] = {
         "lbl_game_date": "Oyun Tarihi:",
         "lbl_players_live": "Aktif Oyuncu:",
         "btn_refresh_conn": "Bağlantıyı Yenile",
+        "btn_save_diag": "Uyumluluk Raporu Kaydet",
+        "btn_save_diag_busy": "Rapor Oluşturuluyor...",
+        "btn_open_folder": "Klasörü Aç",
+        "btn_copy_report": "Raporu Kopyala",
+        "btn_ok": "Tamam",
+        "dlg_diag_copied": "Okunabilir teşhis raporu panoya kopyalandı.",
+        "dlg_diag_err_title": "Uyumluluk Raporu Hatası",
+        "dlg_diag_err_body": "Uyumluluk raporu oluşturulamadı veya kaydedilemedi:\n\n{err}",
         "status_waiting": "FM27 bekleniyor... Oyun açıldığında otomatik bağlanılır.",
         "status_no_career": "FM27 açık ancak aktif kariyer yüklü değil. Bir kariyer yükleyin.",
         "status_unsupported": "Desteklenmeyen FM27 sürümü — canlı yazma güvenlik nedeniyle kapalı.",
+        "status_unsupported_detail": "Desteklenmeyen FM27 sürümü ({plat} • {ver}) — canlı yazma güvenlik nedeniyle kapalı.",
         "status_ready": "Canlı bağlantı hazır",
+        "status_ready_rc": "Canlı bağlantı hazır (RC — İlk PA uygulamasından önce kariyer yedeği önerilir)",
+        "status_ready_readonly_beta": "Canlı bağlantı hazır (Salt-Okunur Beta — PA Yazma Kapalı)",
         "status_disconnected": "FM27 bağlantısı kesildi — yeniden açıldığında otomatik bağlanılır.",
         "status_checking": "FM27 bağlantısı kontrol ediliyor...",
         "grp_package": "2. Gelişim Paketi ve Canlı Analiz",
         "lbl_package": "Gelişim Paketi:",
+        "pkg_combo_tooltip": (
+            "Paket sınırı uygulama başınadır (örn. ±12 PA).\n"
+            "PA güncellemeleri otomatik gerçekleşmez; yalnızca siz 'Canlı Oyuna Uygula' butonuna bastığınızda uygulanır."
+        ),
+        "pkg_tip_suffix": "Sınır uygulama başınadır. PA güncellemeleri otomatik yapılmaz; yalnızca siz uyguladığınızda geçerli olur.",
+        "lbl_apply_readonly_beta": (
+            "Salt-Okunur Beta Modu ({prof}): Analiz tamamlandı ({chg} oyuncu). "
+            "Bu profil için canlı PA yazma kapalıdır."
+        ),
+        "dlg_diag_dir": "Uyumluluk Raporlarının Kaydedileceği Klasörü Seçin",
+        "dlg_diag_saved_title": "Uyumluluk Raporu Kaydedildi",
+        "dlg_diag_saved_body": "Gizlilik korumalı uyumluluk raporları kaydedildi:\n• {json_path}\n• {txt_path}",
         "lbl_custom_start": "Başlangıç:",
         "lbl_custom_end": "Bitiş:",
         "btn_analyze": "Canlı Analizi Başlat (Salt-Okunur)",
@@ -61,6 +84,10 @@ STRINGS: dict[str, dict[str, str]] = {
         "lbl_apply_ready": "Uygulamaya hazır: {chg} oyuncu değişecek (Etkin Sınır: ±{cap} PA, {rel}).",
         "lbl_apply_stale": "Bağlantı veya oyun oturumu değişti; güvenlik nedeniyle eski önizleme geçersiz kılındı. Yeniden analiz edin.",
         "dlg_confirm_title": "Canlı PA Güncellemesini Onayla",
+        "dlg_confirm_backup_warn": (
+            "Uyarı ({plat}): Bu platformda canlı PA yazma henüz gerçek ortamda doğrulanmamıştır. "
+            "İlk PA uygulamasından önce kariyerinizin yedeğini almanız önerilir."
+        ),
         "dlg_confirm_body": (
             "Paket: {pkg}\n"
             "Güncellenecek oyuncu: {chg} (hariç tutulan: {excl})\n"
@@ -209,14 +236,37 @@ STRINGS: dict[str, dict[str, str]] = {
         "lbl_game_date": "Game Date:",
         "lbl_players_live": "Active Players:",
         "btn_refresh_conn": "Refresh Connection",
+        "btn_save_diag": "Save Compatibility Report",
+        "btn_save_diag_busy": "Generating Report...",
+        "btn_open_folder": "Open Folder",
+        "btn_copy_report": "Copy Report",
+        "btn_ok": "OK",
+        "dlg_diag_copied": "The plain-text diagnostic report has been copied to your clipboard.",
+        "dlg_diag_err_title": "Compatibility Report Error",
+        "dlg_diag_err_body": "Could not generate or save the compatibility report:\n\n{err}",
         "status_waiting": "Waiting for FM27... Connects automatically when the game starts.",
         "status_no_career": "FM27 is running, but no career is loaded. Load a career to continue.",
         "status_unsupported": "Unsupported FM27 build — live PA writing is safely disabled.",
+        "status_unsupported_detail": "Unsupported FM27 build ({plat} • {ver}) — live PA writing is safely disabled.",
         "status_ready": "Live connection ready",
+        "status_ready_rc": "Live connection ready (RC — Career backup recommended before first PA apply)",
+        "status_ready_readonly_beta": "Live connection ready (Read-Only Beta — PA Write Disabled)",
         "status_disconnected": "FM27 disconnected — will reconnect automatically when reopened.",
         "status_checking": "Checking FM27 connection...",
         "grp_package": "2. Development Package & Live Analysis",
         "lbl_package": "Development Package:",
+        "pkg_combo_tooltip": (
+            "Package caps apply per manual run (e.g. ±12 PA).\n"
+            "PA updates do NOT run automatically — changes are only applied when you click 'Apply to Live Game'."
+        ),
+        "pkg_tip_suffix": "Cap applies per run. PA updates are never automatic — applied only when you confirm.",
+        "lbl_apply_readonly_beta": (
+            "Read-Only Beta Mode ({prof}): Analysis completed ({chg} players). "
+            "Live PA writing is disabled for this profile."
+        ),
+        "dlg_diag_dir": "Select Folder to Save Compatibility Reports",
+        "dlg_diag_saved_title": "Compatibility Report Saved",
+        "dlg_diag_saved_body": "Privacy-safe compatibility reports saved:\n• {json_path}\n• {txt_path}",
         "lbl_custom_start": "Start:",
         "lbl_custom_end": "End:",
         "btn_analyze": "Start Live Analysis (Read-Only)",
@@ -245,6 +295,10 @@ STRINGS: dict[str, dict[str, str]] = {
         "lbl_apply_ready": "Ready to apply: {chg} players will be updated (Effective Cap: ±{cap} PA, {rel}).",
         "lbl_apply_stale": "Connection or game session changed; previous preview was invalidated for safety. Please re-analyze.",
         "dlg_confirm_title": "Confirm Live PA Update",
+        "dlg_confirm_backup_warn": (
+            "Notice ({plat}): Live PA writing on this platform has not yet been verified in a real environment. "
+            "We recommend backing up your career save before your first PA apply."
+        ),
         "dlg_confirm_body": (
             "Package: {pkg}\n"
             "Players to update: {chg} (user excluded: {excl})\n"

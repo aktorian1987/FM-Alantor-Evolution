@@ -4,6 +4,7 @@
 name = "FM27 Epic Games 27.2.1"
 edition = 27
 storefront = "epic"
+live_write_verified = true
 
 current_date = 0x5884560
 retirement_manager = 0x58CD820

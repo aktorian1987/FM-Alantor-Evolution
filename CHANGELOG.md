@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.1.0-rc.2 - Multi-Platform Update
+
+- Retained the 12 packages and calibrated fmde_v2.0 engine. Custom dates now exclude non-overlapping seasons.
+- Restored combined youth, reserve and friendly statistics in current-season live inputs. Existing weights and performance priorities are unchanged.
+- Kept exclusions across language switches. Added per-player protection for unreadable injury holders and checked the session throughout PA writes.
+- Added offline candidate reports for unknown builds. Ambiguous evidence cannot authorize writes.
+- Epic 27.2.0/27.2.1 and Steam/Game Pass 27.2.1 retain RC permissions. Steam and Game Pass live writes still await verification.
+
 ## v1.0.2 — Live PA Write Fix & Initial Public Release
 - Fixed `expected_game_date` parameter mismatch in `LiveFM27PAWriter.apply_pa_updates()` and enforced pre-write in-game date verification before opening a read-write process handle.
 - Added clean error recovery in the desktop UI (`progress_bar` reset and button state restoration on live write errors).

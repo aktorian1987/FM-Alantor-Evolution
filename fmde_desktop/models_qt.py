@@ -1,4 +1,4 @@
-"""Virtualized high-performance bilingual Qt Table & Filter models for FMAE v1.0.0."""
+"""Virtualized high-performance bilingual Qt Table & Filter models for FMAE v1.1.0-rc.2."""
 from __future__ import annotations
 
 from PySide6.QtCore import QAbstractTableModel, QModelIndex, QSortFilterProxyModel, Qt

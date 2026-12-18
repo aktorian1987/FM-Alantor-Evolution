@@ -1,7 +1,7 @@
 """FM Alantor Evolution (FMAE) — Live PA-Only Dynamic Evolution Desktop Application."""
 APP_NAME = "FM Alantor Evolution"
 APP_SHORT = "FMAE"
-APP_VERSION = "1.0.2"
+APP_VERSION = "1.1.0-rc.2"
 APP_DEVELOPER = "Cem Alantor"
 APP_SLOGAN_EN = "Performance Shapes Potential"
 APP_SLOGAN_TR = "Performans Potansiyeli Şekillendirir"

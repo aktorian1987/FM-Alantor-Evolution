@@ -266,6 +266,7 @@ def _build_activity_contexts_for_season(
     unverified_injury_uids: set[int],
     season_fraction: float,
     period_days: float,
+    injury_data_verified: bool = True,
 ) -> dict[int, PlayerActivityContext]:
     """Construct verified activity & injury-relief contexts.
 
@@ -273,11 +274,13 @@ def _build_activity_contexts_for_season(
       - Missing history row -> NEVER treated as 0 minutes (`has_match_opportunity_evidence=False`).
       - Unassigned (`65535`) or unmodeled/passive league -> NEVER penalized for missing minutes!
       - All verified minutes (league + cup + continental + non_competitive + international) are included.
+      - When `injury_data_verified=False`, players without verified injury intervals are protected
+        from unfair inactivity PA penalties (`has_unverified_duration_injury=True`).
     """
     out: dict[int, PlayerActivityContext] = {}
     for p in players:
         ivs = active_injuries_clamped.get(p.uid, ())
-        has_unver_inj = (p.uid in unverified_injury_uids) and (len(ivs) == 0)
+        has_unver_inj = ((p.uid in unverified_injury_uids) or (not injury_data_verified)) and (len(ivs) == 0)
 
         if ongoing_totals is not None:
             ot = ongoing_totals.get(p.uid)
@@ -325,6 +328,7 @@ def run_v2_package(
     youth_records: list[YouthCompetitionRecord] | None = None,
     active_injuries_raw: dict[int, list[tuple[date, date]]] | None = None,
     unverified_injury_uids: set[int] | None = None,
+    injury_data_verified: bool = True,
     last_committed_date: date | None = None,
     committed_seasons: set[int] | None = None,
     match_stats_player_pct: float = 0.0,
@@ -349,6 +353,10 @@ def run_v2_package(
         match_stats_player_pct=match_stats_player_pct,
         ongoing_stats_available=has_ongoing,
     )
+    if not injury_data_verified:
+        extra_note = "Sakatlık verisi doğrulanamadığı için inaktivite PA cezası güvenlik gereği koruma altına alındı."
+        if extra_note not in plan.missing_data_notes:
+            plan = replace(plan, missing_data_notes=(*plan.missing_data_notes, extra_note))
 
     clamped_inj: dict[int, tuple[InjuryInterval, ...]] = {
         uid: clamp_active_injury_intervals(ivs, gdate)
@@ -358,7 +366,7 @@ def run_v2_package(
     engine = FMDEV2Engine(cfg)
 
     # Case A: Sub-season / short package (`1m`, `2m`, `3m`, `6m`, `half_season`, short `custom_range`)
-    if plan.period_fraction < 0.999:
+    if plan.period_fraction < 0.999 and not plan.blocked_by_default:
         use_ongoing = has_ongoing and plan.uses_ongoing_season
         if use_ongoing:
             comp_map = ongoing_comp
@@ -374,6 +382,7 @@ def run_v2_package(
                 unverified_injury_uids=unver_inj,
                 season_fraction=plan.period_fraction,
                 period_days=365.0 * plan.period_fraction,
+                injury_data_verified=injury_data_verified,
             )
             eff_youth = youth_records if youth_records is not None else _extract_non_competitive_records_for_season(
                 loaded, season_year=s_yr, use_ongoing=True
@@ -381,7 +390,7 @@ def run_v2_package(
             # Ongoing season elapsed months (Aug -> game_date, clamped 3..12) so we NEVER over-annualize!
             ambig_months = max(3.0, min(12.0, plan.period_fraction * 12.0))
         else:
-            s_yr = completed_years[-1] if completed_years else (gdate.year - 1)
+            s_yr = plan.target_completed_seasons[-1]
             comp_map = by_year_comp.get(s_yr, {})
             modeled = _get_modeled_competitions(comp_map)
             act_ctx = _build_activity_contexts_for_season(
@@ -394,6 +403,7 @@ def run_v2_package(
                 unverified_injury_uids=unver_inj,
                 season_fraction=plan.period_fraction,
                 period_days=365.0 * plan.period_fraction,
+                injury_data_verified=injury_data_verified,
             )
             eff_youth = youth_records if youth_records is not None else _extract_non_competitive_records_for_season(
                 loaded, season_year=s_yr, use_ongoing=False
@@ -445,6 +455,7 @@ def run_v2_package(
             unverified_injury_uids=unver_inj,
             season_fraction=1.0,
             period_days=365.0,
+            injury_data_verified=injury_data_verified,
         )
         eff_youth = youth_records if youth_records is not None else _extract_non_competitive_records_for_season(
             loaded, season_year=yr, use_ongoing=False
@@ -477,6 +488,13 @@ def run_v2_package(
 
     # Case C: Multi-season chronological package (`2y`, `3y`, `5y`, `all_career`, long `custom_range`)
     if not target_seasons:
+        warn_note = "Seçilen tarih aralığı/paket için doğrulanmış geçmiş sezon verisi bulunamadı; yanıltıcı tam analiz üretilmedi."
+        if warn_note not in plan.missing_data_notes:
+            plan = replace(
+                plan,
+                missing_data_notes=(*plan.missing_data_notes, warn_note),
+                blocked_by_default=True,
+            )
         empty_s = V2RunResult(cfg, gdate, None, [], {}, plan.package_max_cap).summary
         return V2PackageRunResult(plan, cfg, gdate, (), [], [], empty_s, 0)
 
@@ -534,6 +552,7 @@ def run_v2_package(
             unverified_injury_uids=unver_inj if yr == latest_ref_yr else set(),
             season_fraction=1.0,
             period_days=365.0,
+            injury_data_verified=injury_data_verified if yr == latest_ref_yr else True,
         )
         eff_youth = (
             youth_records

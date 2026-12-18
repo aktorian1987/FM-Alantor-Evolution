@@ -90,6 +90,8 @@ def extract_completed_seasons_by_year(
             continue
         uid = row.player_uid
         kind = row.kind.value if hasattr(row.kind, "value") else str(row.kind)
+        if kind in ("overall", "calendar_year_overall", "calendar_year_international"):
+            continue
         starts = int(getattr(row, "starts", 0) or 0)
         subs = int(getattr(row, "substitute_appearances", 0) or 0)
         mins = int(getattr(row, "minutes", 0) or 0)

@@ -1,4 +1,4 @@
-"""Non-blocking QThread workers for FM Alantor Evolution (FMAE v1.0.0)."""
+"""Non-blocking QThread workers for FM Alantor Evolution (FMAE v1.1.0-rc.2)."""
 from __future__ import annotations
 
 from PySide6.QtCore import QThread, Signal
@@ -21,7 +21,10 @@ class LiveProbeWorker(QThread):
     def run(self) -> None:
         try:
             prov = LiveGameDataProvider(backend=self._backend, verify_rtti=(self._backend is None))
-            st = prov.probe_status()
+            try:
+                st = prov.probe_status()
+            finally:
+                prov.reader.close()
             self.probed.emit(st)
         except Exception as exc:
             from fmde.live_memory import LiveSessionStatus
@@ -65,7 +68,7 @@ class FMAELiveAnalyzeWorker(QThread):
             if self._cancel_flag:
                 self.cancelled.emit("cancelled")
                 return
-            self.progress.emit(25, "live_read")
+            self.progress.emit(10, "live_read")
             pkg = DevelopmentPackage(self._package_code)
             bundle = self._service.preview_live_stateless(
                 package=pkg,
@@ -73,6 +76,8 @@ class FMAELiveAnalyzeWorker(QThread):
                 custom_end_date=self._custom_end,
                 config=self._v2_config,
                 provider=self._provider,
+                cancel_cb=lambda: self._cancel_flag,
+                progress_cb=lambda pct, stage: self.progress.emit(pct, stage),
             )
             if self._cancel_flag:
                 self.cancelled.emit("cancelled")
@@ -80,7 +85,13 @@ class FMAELiveAnalyzeWorker(QThread):
             self.progress.emit(100, "done")
             self.finished_ok.emit(bundle)
         except Exception as exc:
-            self.failed.emit(f"{type(exc).__name__}: {exc}")
+            if self._cancel_flag or "IPTAL_EDILDI" in str(exc):
+                self.cancelled.emit("cancelled")
+            else:
+                self.failed.emit(f"{type(exc).__name__}: {exc}")
+        finally:
+            if isinstance(self._provider, LiveGameDataProvider):
+                self._provider.reader.close()
 
 
 class FMAELiveApplyWorker(QThread):

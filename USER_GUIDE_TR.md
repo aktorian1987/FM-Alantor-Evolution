@@ -1,4 +1,4 @@
-# FM Alantor Evolution (FMAE) v1.0.2 — Türkçe Kullanım Kılavuzu
+# FM Alantor Evolution (FMAE) v1.1.0-rc.2 — Türkçe Kullanım Kılavuzu
 
 **Performans Potansiyeli Şekillendirir**
 
@@ -21,15 +21,23 @@
 | Platform | Doğrulanmış Sürümler | Durum |
 |---|---|---|
 | **Epic Games** | `27.2.0`, `27.2.1` | Tam destek (Canlı Okuma + PA Yazma) |
-| Steam / Game Pass / Diğer | Doğrulanmadı | Canlı yazma güvenlik nedeniyle kapalıdır |
+| Steam / Game Pass | `27.2.1` | PA yazma açık. Gerçek ortam doğrulaması bekleniyor. |
 
 Desteklenmeyen bir FM27 sürümü algılandığında FMAE canlı yazma işlemini otomatik olarak engeller.
 
 ---
 
+## RC derlemesinde uyumluluk ve güvenli kullanım
+
+Oyunu duraklatın ve ayrı bir kayıt alın. Uygulamadan sonra yalnızca tam başarı mesajı aldıysanız oyunu kaydedin. Kısmi hata veya bağlantı kaybında bazı PA değerleri değişmiş olabilir. Otomatik geri alma yoktur. Kaydetmeden yedeği yükleyip yeniden analiz edin. Yeni analiz aynı paketi tekrar uygulamanızı sağlar.
+
+Tam sezon için tamamlanmış geçmiş gerekir. Kısa paketler yaklaşık sonuç verir. Özel aralıkta uzun dönemler, aralıkla kesişen Temmuz–Haziran sezonlarının tamamını kullanır. Maç bazında tarih filtresi uygulanmaz.
+
+Bilinmeyen sürümde isteğe bağlı keşif için oyun açıkken FMAE klasöründe PowerShell ile `.\FMAE.exe --discover-profile aday.json` çalıştırın. Yeni bir dosya adı kullanın. JSON içindeki `candidate` bölümünde göreli adresler ve doğrulama seviyeleri bulunabilir. `AMBIGUOUS` birden çok aday, `UNVERIFIED` yetersiz kanıt demektir. Aday yüklenmez ve yazma açılmaz. Paylaşmadan önce raporu inceleyin. Oyuncu CSV/JSON dışa aktarımları kişisel kariyer ayrıntıları içerebilir.
+
 ## 3. Kurulum ve Başlatma
 
-1. `FMAE_v1.0.2_Windows_x64.zip` arşivini bilgisayarınızda istediğiniz bir klasöre çıkartın.
+1. `FMAE_v1.1.0-rc.2_Windows_x64.zip` arşivini bilgisayarınızda istediğiniz bir klasöre çıkartın.
 2. Klasör içindeki **`FMAE.exe`** dosyasını çalıştırın.
 3. Python veya ek kurulum gerekmez.
 
