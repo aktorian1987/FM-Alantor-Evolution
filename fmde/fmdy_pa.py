@@ -684,6 +684,8 @@ def evaluate_league_cohort(
                     diff=round(it.diff, 4) if it.diff is not None else None,
                     status="skipped",
                     reason=it.skip_reason,
+                    club_total_apps=r.club_total_apps,
+                    club_total_minutes=r.club_total_minutes,
                 )
             )
             continue
@@ -720,6 +722,8 @@ def evaluate_league_cohort(
                 diff=round(it.diff, 4),
                 status=status,
                 reason=full_reason,
+                club_total_apps=r.club_total_apps,
+                club_total_minutes=r.club_total_minutes,
             )
         )
     return results

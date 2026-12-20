@@ -36,19 +36,24 @@ def evaluate_professional_v2(
     # Pass empty roll_season_state into v1 core so RollSeason is cleanly accounted in v2's
     # shared ±12 PA budget (avoiding double-counting and ensuring RollSeason respects ±12!).
     evals, next_roll = evaluate_all_players(players, by_comp, s, roll_season_state={})
-    # Recompute next bad_seasons using caller's actual roll_season_state + vnet <= bad_season_net
+    # Recompute next bad_seasons using caller's actual roll_season_state + reliability-adjusted vnet <= bad_season_net
+    from fmde.v2.activity import round_half_away
+
     prev = roll_season_state or {}
     merged_roll: dict[int, tuple[int, int, int]] = {}
     for ev in evals:
         if ev.status == "skipped" or ev.season_year is None:
             continue
+        tot_mins = ev.club_total_minutes if ev.club_total_minutes > 0 else ev.league_minutes
+        rel = cfg.playing_time_reliability(tot_mins, 1.0)
+        eff_vnet = ev.virtual_season_net if rel >= 0.999999 else round_half_away(ev.virtual_season_net * rel)
         p_bad, p_yr = prev.get(ev.uid, (0, -1))
         if p_yr == ev.season_year - 1:
-            new_bad = (p_bad + 1) if ev.virtual_season_net <= cfg.bad_season_net else 0
+            new_bad = (p_bad + 1) if eff_vnet <= cfg.bad_season_net else 0
         else:
             # Missing season gap resets consecutive bad-season streak (FMDY rule)
-            new_bad = 1 if ev.virtual_season_net <= cfg.bad_season_net else 0
-        merged_roll[ev.uid] = (new_bad, ev.season_year, ev.virtual_season_net)
+            new_bad = 1 if eff_vnet <= cfg.bad_season_net else 0
+        merged_roll[ev.uid] = (new_bad, ev.season_year, eff_vnet)
     return {e.uid: e for e in evals}, merged_roll
 
 
@@ -57,14 +62,18 @@ def evaluate_substitutes_v2(
     by_comp: dict[int, list[SeasonLeagueRecord]],
     pro_map: dict[int, PlayerPAEvaluation],
     cfg: FMDEV2Config,
-) -> dict[int, tuple[PlayerPAEvaluation, int]]:
-    """FMD-012.2 §3 — Alternative performance path for players skipped ONLY for `<30 min/app`.
+    *,
+    period_fraction: float = 1.0,
+) -> dict[int, tuple[PlayerPAEvaluation, float, float]]:
+    """FMD-012.2 §3 + v2.1 — Alternative performance path for players skipped ONLY for `<30 min/app`.
 
-    - Does NOT modify main FMDY rules or force subs into the OLS regression sample.
-    - Reuses the exact league, team, CA, and position model with `min_minutes=250` and
-      `min_matches=4` weighted credit preserved.
-    - Scales positive & negative PA changes symmetrically by `cfg.substitute_perf_weight` (0.50).
-    - Returns `{uid: (raw_sub_eval, weighted_delta_pa)}` for eligible benched players ONLY.
+    - Preserves `%50` substitute ceiling (`cfg.substitute_perf_weight`).
+    - Combines cleanly with playing-time reliability via `eff_w = min(substitute_perf_weight, rel)`:
+        * Prevents double-damping at low minutes (`0.50 * 0.25` avoided).
+        * Guarantees substitutes NEVER exceed professionals at the same minute count (`eff_w <= rel`).
+        * Eliminates any discontinuity at the `29.9` vs `30.0 min/app` boundary below ~766 min.
+    - Returns `{uid: (raw_sub_eval, eff_sub_weight, reliability)}` so `engine.py` applies
+      `eff_frac * eff_sub_weight` ONCE without intermediate rounding.
     """
     if not cfg.enable_substitute_perf or cfg.substitute_perf_weight <= 0.0:
         return {}
@@ -77,8 +86,6 @@ def evaluate_substitutes_v2(
     if not benched_uids:
         return {}
 
-    from fmde.v2.activity import round_half_away
-
     s_sub = FMDYSettings(
         reconcile_ramp_step=cfg.reconcile_ramp_step,
         deadband=cfg.deadband,
@@ -87,15 +94,13 @@ def evaluate_substitutes_v2(
         bad_season_net=cfg.bad_season_net,
         benched_minutes_per_app=0.0,  # Lift ONLY the <30 min/app gate; keep 250m & 4-credit!
     )
-    # Run cohort evaluation without changing the main pro_map; extract ONLY benched_uids!
     sub_evals, _ = evaluate_all_players(players, by_comp, s_sub, roll_season_state={})
-    out: dict[int, tuple[PlayerPAEvaluation, int]] = {}
+    out: dict[int, tuple[PlayerPAEvaluation, float, float]] = {}
     for ev in sub_evals:
         if ev.uid not in benched_uids or ev.status == "skipped":
             continue
-        scaled = round_half_away(ev.delta_pa * cfg.substitute_perf_weight)
-        if ev.old_pa is not None:
-            clamped = max(ev.ca, min(200, ev.old_pa + scaled))
-            scaled = clamped - ev.old_pa
-        out[ev.uid] = (ev, scaled)
+        tot_mins = ev.club_total_minutes if ev.club_total_minutes > 0 else ev.league_minutes
+        rel = cfg.playing_time_reliability(tot_mins, period_fraction)
+        eff_w = min(cfg.substitute_perf_weight, rel)
+        out[ev.uid] = (ev, eff_w, rel)
     return out

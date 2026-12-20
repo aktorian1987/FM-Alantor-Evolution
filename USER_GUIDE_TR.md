@@ -1,4 +1,4 @@
-# FM Alantor Evolution (FMAE) v1.0.2 — Türkçe Kullanım Kılavuzu
+# FM Alantor Evolution (FMAE) v1.1.0 — Türkçe Kullanım Kılavuzu
 
 **Performans Potansiyeli Şekillendirir**
 
@@ -20,16 +20,27 @@
 
 | Platform | Doğrulanmış Sürümler | Durum |
 |---|---|---|
-| **Epic Games** | `27.2.0`, `27.2.1` | Tam destek (Canlı Okuma + PA Yazma) |
-| Steam / Game Pass / Diğer | Doğrulanmadı | Canlı yazma güvenlik nedeniyle kapalıdır |
+| **Epic Games** | `27.2.0`, `27.2.1` | Tam destek ve doğrulanmış (Canlı Okuma + PA Yazma) |
+| Steam / Game Pass | `27.2.1` | Deneysel destek (Canlı Okuma + PA Yazma açık; gerçek ortam yazma doğrulaması bekleniyor — önce yedek alın) |
 
 Desteklenmeyen bir FM27 sürümü algılandığında FMAE canlı yazma işlemini otomatik olarak engeller.
 
 ---
 
+## Uyumluluk, `fmde_v2.2` Algoritması ve Güvenli Kullanım
+
+- **Algoritma (`fmde_v2.2`):** Oynama Süresi Güvenilirliği (`250 dk → %25`, `1.800+ dk → %100`), geçmiş sakatlık kapsamı doğrulaması olmayan sezonlarda inaktivite koruması ve **Kazanım Öncelikli Koruyucu Denge** (pozitif PA kazanımlarını birebir korur; yalnızca kayıplar kazanımları aştığında kayıpları oransal azaltır) standart olarak aktiftir.
+- **Global Analiz Sekmesi:** 5 alt bölümle (*Genel Bakış*, *Potansiyel*, *Demografi*, *Coğrafya*, *Ligler ve Kulüpler*) aktif analiz önizlemesini ve Koruyucu Denge etkisini gösterir. Oyuncu istisnaları diğer oyuncuların önerilen PA değerlerini değiştirmeden yalnızca uygulanacak efektif toplamları anlık günceller.
+
+Oyunu duraklatın ve ayrı bir kayıt alın. Uygulamadan sonra yalnızca tam başarı mesajı aldıysanız oyunu kaydedin. Kısmi hata veya bağlantı kaybında bazı PA değerleri değişmiş olabilir. Otomatik geri alma yoktur. Kaydetmeden yedeği yükleyip yeniden analiz edin. Yeni analiz aynı paketi tekrar uygulamanızı sağlar.
+
+Tam sezon için tamamlanmış geçmiş gerekir. Kısa paketler yaklaşık sonuç verir. Özel aralıkta uzun dönemler, aralıkla kesişen Temmuz–Haziran sezonlarının tamamını kullanır. Maç bazında tarih filtresi uygulanmaz.
+
+Bilinmeyen sürümde isteğe bağlı keşif için oyun açıkken FMAE klasöründe PowerShell ile `.\FMAE.exe --discover-profile aday.json` çalıştırın. Yeni bir dosya adı kullanın. JSON içindeki `candidate` bölümünde göreli adresler ve doğrulama seviyeleri bulunabilir. `AMBIGUOUS` birden çok aday, `UNVERIFIED` yetersiz kanıt demektir. Aday yüklenmez ve yazma açılmaz. Paylaşmadan önce raporu inceleyin. Oyuncu CSV/JSON dışa aktarımları kişisel kariyer ayrıntıları içerebilir.
+
 ## 3. Kurulum ve Başlatma
 
-1. `FMAE_v1.0.2_Windows_x64.zip` arşivini bilgisayarınızda istediğiniz bir klasöre çıkartın.
+1. `FMAE_v1.1.0_Windows_x64.zip` arşivini bilgisayarınızda istediğiniz bir klasöre çıkartın.
 2. Klasör içindeki **`FMAE.exe`** dosyasını çalıştırın.
 3. Python veya ek kurulum gerekmez.
 

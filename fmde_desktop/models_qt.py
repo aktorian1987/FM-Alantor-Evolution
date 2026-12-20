@@ -1,7 +1,7 @@
 """Virtualized high-performance bilingual Qt Table & Filter models for FMAE v1.0.0."""
 from __future__ import annotations
 
-from PySide6.QtCore import QAbstractTableModel, QModelIndex, QSortFilterProxyModel, Qt
+from PySide6.QtCore import QAbstractTableModel, QModelIndex, QSortFilterProxyModel, Qt, Signal
 from PySide6.QtGui import QColor
 
 from fmde_desktop.i18n import fmt_float, tr, translate_reason
@@ -41,6 +41,8 @@ def _ev_delta(ev) -> int:
 
 class PlayerTableModel(QAbstractTableModel):
     """Virtualized O(1)-cell-access model capable of 100k+ players with TR/EN localization."""
+
+    exclusionsChanged = Signal()
 
     def __init__(self, lang: str = "tr", parent=None) -> None:
         super().__init__(parent)
@@ -84,6 +86,7 @@ class PlayerTableModel(QAbstractTableModel):
         return set(self._excluded_uids)
 
     def set_excluded(self, uid: int, excluded: bool) -> None:
+        was = uid in self._excluded_uids
         if excluded:
             self._excluded_uids.add(uid)
         else:
@@ -92,6 +95,21 @@ class PlayerTableModel(QAbstractTableModel):
             if ev.uid == uid:
                 self.dataChanged.emit(self.index(idx, 0), self.index(idx, len(COL_KEYS) - 1))
                 break
+        if (uid in self._excluded_uids) != was:
+            self.exclusionsChanged.emit()
+
+    def set_excluded_bulk(self, uids: set[int] | list[int], excluded: bool) -> None:
+        """Bulk-update exclusions with a single `exclusionsChanged` notification."""
+        before = len(self._excluded_uids)
+        uid_set = set(uids)
+        if excluded:
+            self._excluded_uids.update(uid_set)
+        else:
+            self._excluded_uids.difference_update(uid_set)
+        if self._rows:
+            self.dataChanged.emit(self.index(0, 0), self.index(len(self._rows) - 1, len(COL_KEYS) - 1))
+        if len(self._excluded_uids) != before or uid_set:
+            self.exclusionsChanged.emit()
 
     def flags(self, index: QModelIndex) -> Qt.ItemFlags:
         base = super().flags(index)
@@ -104,11 +122,14 @@ class PlayerTableModel(QAbstractTableModel):
         if index.isValid() and index.column() == 0 and role == Qt.CheckStateRole:
             ev = self._rows[index.row()]
             if _ev_delta(ev) != 0:
+                was = ev.uid in self._excluded_uids
                 if Qt.CheckState(value) == Qt.Checked:
                     self._excluded_uids.add(ev.uid)
                 else:
                     self._excluded_uids.discard(ev.uid)
                 self.dataChanged.emit(index, self.index(index.row(), len(COL_KEYS) - 1))
+                if (ev.uid in self._excluded_uids) != was:
+                    self.exclusionsChanged.emit()
                 return True
         return False
 

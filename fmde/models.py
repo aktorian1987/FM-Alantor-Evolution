@@ -46,6 +46,15 @@ class PlayerRecord:
     loan_parent_club_uid: int | None
     is_newgen: bool
     is_retired: bool
+    # Optional read-only metadata for analytics (FMAE-010.2, independent fields; never alters PA math)
+    nation_uid: int | None = None
+    nation_name: str | None = None
+    club_nation_uid: int | None = None
+    club_nation_name: str | None = None
+    current_comp_uid: int | None = None
+    current_comp_name: str | None = None
+    current_comp_nation_uid: int | None = None
+    current_comp_nation_name: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -109,6 +118,8 @@ class PlayerPAEvaluation:
     diff: float | None
     status: str  # "evaluated_up", "evaluated_down", "evaluated_unchanged", "skipped"
     reason: str
+    club_total_apps: int = 0
+    club_total_minutes: int = 0
 
 
 @dataclass(frozen=True, slots=True)

@@ -269,23 +269,25 @@ def resolve_user_evaluation_plan(
     elif eff_pkg == DevelopmentPackage.CUSTOM_RANGE:
         if req_start is None:
             req_start = req_end - timedelta(days=365)
+        if req_start > req_end:
+            raise ValueError("Başlangıç tarihi bitiş tarihinden ileri olamaz.")
         span_days = max(1, (req_end - req_start).days)
+        overlapping = [y for y in avail if date(y, 7, 1) <= req_end and date(y + 1, 6, 30) >= req_start]
+        current_start = date(game_date.year - int(game_date.month < 7), 7, 1)
         if span_days < 240:
             months = max(1, min(11, int(round(span_days / 30.4375))))
             max_cap = months
             period_fraction = max_cap / 12.0
-            uses_ongoing = ongoing_stats_available
-            if not ongoing_stats_available and avail:
-                target_seasons = [avail[-1]]
+            uses_ongoing = ongoing_stats_available and req_end >= current_start
+            if not uses_ongoing and overlapping:
+                target_seasons = [overlapping[-1]]
             reliability = ReliabilityClass.EXACT if has_prior_snapshot else (
-                ReliabilityClass.APPROXIMATE if (ongoing_stats_available or avail) else ReliabilityClass.INSUFFICIENT
+                ReliabilityClass.APPROXIMATE if (uses_ongoing or target_seasons) else ReliabilityClass.INSUFFICIENT
             )
             if reliability == ReliabilityClass.APPROXIMATE:
                 missing.append(f"Özel kısa dönem ({span_days} gün ≈ {months} ay, ±{max_cap} PA) için ağırlıklandırılmış yaklaşık değerlendirme kullanılır.")
         else:
-            target_seasons = [y for y in avail if y >= req_start.year - 1 and y <= req_end.year]
-            if not target_seasons and avail:
-                target_seasons = [avail[-1]]
+            target_seasons = overlapping
             max_cap = max(12, len(target_seasons) * 12)
             period_fraction = 1.0
             if not target_seasons:

@@ -358,6 +358,37 @@ QMessageBox {
 QSplitter::handle {
     background: #333338;
 }
+QFrame#SubNavBar {
+    background: #16161A;
+    border: 1px solid #2A2A32;
+    border-radius: 8px;
+    padding: 4px;
+}
+QPushButton#SubNavBtn {
+    background: transparent;
+    color: #A0A0AC;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    padding: 6px 14px;
+    font-weight: 600;
+    font-size: 12px;
+}
+QPushButton#SubNavBtn:hover:!checked {
+    background: #23232A;
+    color: #F1F1F3;
+}
+QPushButton#SubNavBtn:checked {
+    background: #2A1619;
+    color: #F1F1F3;
+    border: 1px solid #EF3340;
+}
+QFrame#PreviewNoticeBanner {
+    background: #1D1718;
+    border: 1px solid #5A2227;
+    border-left: 3px solid #EF3340;
+    border-radius: 6px;
+    padding: 6px 10px;
+}
 """
 
 

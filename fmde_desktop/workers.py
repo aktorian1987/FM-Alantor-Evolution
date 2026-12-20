@@ -21,7 +21,10 @@ class LiveProbeWorker(QThread):
     def run(self) -> None:
         try:
             prov = LiveGameDataProvider(backend=self._backend, verify_rtti=(self._backend is None))
-            st = prov.probe_status()
+            try:
+                st = prov.probe_status()
+            finally:
+                prov.reader.close()
             self.probed.emit(st)
         except Exception as exc:
             from fmde.live_memory import LiveSessionStatus
@@ -65,7 +68,7 @@ class FMAELiveAnalyzeWorker(QThread):
             if self._cancel_flag:
                 self.cancelled.emit("cancelled")
                 return
-            self.progress.emit(25, "live_read")
+            self.progress.emit(10, "live_read")
             pkg = DevelopmentPackage(self._package_code)
             bundle = self._service.preview_live_stateless(
                 package=pkg,
@@ -73,6 +76,8 @@ class FMAELiveAnalyzeWorker(QThread):
                 custom_end_date=self._custom_end,
                 config=self._v2_config,
                 provider=self._provider,
+                cancel_cb=lambda: self._cancel_flag,
+                progress_cb=lambda pct, stage: self.progress.emit(pct, stage),
             )
             if self._cancel_flag:
                 self.cancelled.emit("cancelled")
@@ -80,7 +85,13 @@ class FMAELiveAnalyzeWorker(QThread):
             self.progress.emit(100, "done")
             self.finished_ok.emit(bundle)
         except Exception as exc:
-            self.failed.emit(f"{type(exc).__name__}: {exc}")
+            if self._cancel_flag or "IPTAL_EDILDI" in str(exc):
+                self.cancelled.emit("cancelled")
+            else:
+                self.failed.emit(f"{type(exc).__name__}: {exc}")
+        finally:
+            if isinstance(self._provider, LiveGameDataProvider):
+                self._provider.reader.close()
 
 
 class FMAELiveApplyWorker(QThread):
@@ -120,3 +131,42 @@ class FMAELiveApplyWorker(QThread):
             self.finished_ok.emit(report)
         except Exception as exc:
             self.failed.emit(f"{type(exc).__name__}: {exc}")
+
+
+class GlobalAnalyticsWorker(QThread):
+    """Non-blocking background worker for FMAE-010 Global Potential Analysis aggregation.
+
+    Uses a monotonic `generation` token so stale worker completions never overwrite newer states.
+    """
+
+    finished_ok = Signal(int, object, object)  # (generation, list[AnalyticsPlayerRow], GlobalAnalysisSummary)
+    failed = Signal(int, str)
+
+    def __init__(
+        self,
+        *,
+        generation: int,
+        bundle: V2PreviewBundle | None = None,
+        rows: list | None = None,
+        excluded_uids: set[int] | frozenset[int] | None = None,
+        parent=None,
+    ) -> None:
+        super().__init__(parent)
+        self._generation = generation
+        self._bundle = bundle
+        self._rows = rows
+        self._excluded = frozenset(excluded_uids) if excluded_uids else frozenset()
+
+    def run(self) -> None:
+        try:
+            from fmde.analytics import build_analytics_rows, compute_global_analysis
+
+            rows = self._rows
+            if rows is None:
+                if self._bundle is None:
+                    return
+                rows = build_analytics_rows(self._bundle)
+            summary = compute_global_analysis(rows, excluded_uids=self._excluded)
+            self.finished_ok.emit(self._generation, rows, summary)
+        except Exception as exc:
+            self.failed.emit(self._generation, f"{type(exc).__name__}: {exc}")

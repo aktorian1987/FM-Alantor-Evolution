@@ -127,7 +127,13 @@ class V2PlayerEvaluation:
     injury_relief_amount: float = 0.0
     injury_ratio: float = 0.0
     sub_delta: int = 0
+    total_apps: int = 0
+    total_minutes: int = 0
+    playing_time_reliability: float | None = None
+    raw_pro_delta: int = 0
     breakthrough_raw: float = 0.0
     breakthrough_unapplied: float = 0.0
     ca_budget_conflict: bool = False
+    pre_balance_delta_pa: int | None = None
+    protective_balance_delta: int = 0
     metadata: dict = field(default_factory=dict)

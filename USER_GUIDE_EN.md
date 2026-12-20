@@ -1,4 +1,4 @@
-# FM Alantor Evolution (FMAE) v1.0.2 — English User Guide
+# FM Alantor Evolution (FMAE) v1.1.0 — English User Guide
 
 **Performance Shapes Potential**
 
@@ -20,16 +20,27 @@
 
 | Platform | Verified Versions | Status |
 |---|---|---|
-| **Epic Games** | `27.2.0`, `27.2.1` | Fully Supported (Live Read + PA Write) |
-| Steam / Game Pass / Other | Unverified | Live writing automatically disabled |
+| **Epic Games** | `27.2.0`, `27.2.1` | Fully Supported & Verified (Live Read + PA Write) |
+| Steam / Game Pass | `27.2.1` | Experimental (Live Read + PA Write enabled; real-world write verification pending — back up your save first) |
 
 If an unsupported FM27 version is detected, FMAE automatically disables live writing for safety.
 
 ---
 
+## Compatibility, `fmde_v2.2` Algorithm & Safe Use
+
+- **Algorithm (`fmde_v2.2`):** Includes continuous symmetric **Playing Time Reliability** (`250 min → 25%`, `1,800+ min → 100%`), **Historical Injury Coverage Protection** (no unfair inactivity penalties on uncovered completed seasons), and **Gain-First Protective PA Balance** (preserves all positive PA gains verbatim; proportionally reduces excess losses only when `0 < G < L`).
+- **Global Analysis Tab:** Displays the active analysis preview across 5 sub-views (*Overview*, *Potential*, *Demographics*, *Geography*, *Leagues & Clubs*) plus the Protective Balance transparency card. Player exclusions dynamically update effective applied totals without altering other players' proposed PA values.
+
+Pause FM and create a separate backup. Save in FM only after full success. Some PA changes may persist after a partial failure or disconnect. There is no automatic rollback. Reload the backup without saving and run a fresh analysis. You can deliberately apply the same package again after a new analysis.
+
+Full Season requires completed history. Short packages are estimates. Long custom ranges use whole July–June seasons overlapping the range. Individual matches are not filtered by date.
+
+For optional discovery on an unknown build, run `.\FMAE.exe --discover-profile candidate.json` in PowerShell from the application folder with FM running. Choose a new filename. The JSON `candidate` section may contain module-relative addresses and evidence levels. `AMBIGUOUS` means multiple candidates and `UNVERIFIED` means insufficient evidence. The application never installs the candidate or enables writing from it. Review the report before sharing. Player CSV/JSON exports can contain career details.
+
 ## 3. Installation & Launch
 
-1. Extract `FMAE_v1.0.2_Windows_x64.zip` to any folder on your Windows PC.
+1. Extract `FMAE_v1.1.0_Windows_x64.zip` to any folder on your Windows PC.
 2. Run **`FMAE.exe`**.
 3. No Python installation or external runtime is required.
 

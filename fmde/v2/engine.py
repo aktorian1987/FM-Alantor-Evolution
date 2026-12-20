@@ -170,7 +170,7 @@ class FMDEV2Engine:
         pro_evaluated_uids = {uid for uid, ev in pro_map.items() if ev.status != "skipped"}
 
         # Step 1b: Alternative Substitute Performance Path (Priority #2 — ONLY benched <30 min/app players!)
-        sub_map = evaluate_substitutes_v2(players, by_comp, pro_map, cfg)
+        sub_map = evaluate_substitutes_v2(players, by_comp, pro_map, cfg, period_fraction=eff_frac)
         perf_covered_uids = pro_evaluated_uids | set(sub_map.keys())
 
         # Step 2: Youth / Reserve / Ambiguous (Priority #3-#4 — ONLY players skipped by pro AND sub!)
@@ -204,40 +204,62 @@ class FMDEV2Engine:
             lg_rat = None
             lg_apps = 0
             lg_mins = 0
+            tot_apps = 0
+            tot_mins = 0
+            pt_rel: float | None = None
+            raw_pro_d = 0
             reasons: list[str] = []
             conf = "KESIN" if eff_frac >= 0.999 else "YAKLASIK"
 
             if pro_ev is not None and pro_ev.status != "skipped":
                 perf_evaluated = True
                 eval_path = "professional"
-                # Proportional short-period scaling ONCE (§5: never double-scaled, symmetric rounding!)
-                pro_delta = pro_ev.delta_pa if eff_frac >= 0.999 else round_half_away(pro_ev.delta_pa * eff_frac)
+                lg_apps = pro_ev.league_apps
+                lg_mins = pro_ev.league_minutes
+                tot_apps = pro_ev.club_total_apps if pro_ev.club_total_apps > 0 else lg_apps
+                tot_mins = pro_ev.club_total_minutes if pro_ev.club_total_minutes > 0 else lg_mins
+                pt_rel = cfg.playing_time_reliability(tot_mins, eff_frac)
+                raw_pro_d = pro_ev.delta_pa if eff_frac >= 0.999 else round_half_away(pro_ev.delta_pa * eff_frac)
+                # Single combined scaling (eff_frac * pt_rel), rounded ONCE without intermediate rounding!
+                if eff_frac >= 0.999 and pt_rel >= 0.999999:
+                    pro_delta = pro_ev.delta_pa
+                else:
+                    pro_delta = round_half_away(pro_ev.delta_pa * eff_frac * pt_rel)
+                if p.pa is not None:
+                    pro_delta = max(p.ca, min(200, p.pa + pro_delta)) - p.pa
                 season_yr = pro_ev.season_year or default_season_year
                 comp_ref = pro_ev.competition_ref
                 vnet = pro_ev.virtual_season_net
                 diff = pro_ev.diff
                 exp_rat = pro_ev.expected_rating
                 lg_rat = pro_ev.league_rating
-                lg_apps = pro_ev.league_apps
-                lg_mins = pro_ev.league_minutes
                 reasons.append(pro_ev.reason)
-                if eff_frac < 0.999 and pro_ev.delta_pa != 0:
+                if pt_rel < 0.999999 and pro_ev.delta_pa != 0:
+                    reasons.append(f"süre güvenilirliği (%{int(round(pt_rel * 100))}, {tot_mins} dk): {raw_pro_d:+d} → {pro_delta:+d}")
+                elif eff_frac < 0.999 and pro_ev.delta_pa != 0:
                     reasons.append(f"dönem ölçeği (×{eff_frac:.2f}): {pro_ev.delta_pa:+d} → {pro_delta:+d}")
             elif sub_pair is not None:
-                sub_ev, raw_sub_w = sub_pair
+                sub_ev, eff_sub_w, sub_rel = sub_pair
                 perf_evaluated = True
                 eval_path = "substitute"
-                sub_delta = raw_sub_w if eff_frac >= 0.999 else round_half_away(raw_sub_w * eff_frac)
+                lg_apps = sub_ev.league_apps
+                lg_mins = sub_ev.league_minutes
+                tot_apps = sub_ev.club_total_apps if sub_ev.club_total_apps > 0 else lg_apps
+                tot_mins = sub_ev.club_total_minutes if sub_ev.club_total_minutes > 0 else lg_mins
+                pt_rel = sub_rel
+                raw_pro_d = sub_ev.delta_pa if eff_frac >= 0.999 else round_half_away(sub_ev.delta_pa * eff_frac)
+                # Single combined scaling (eff_frac * min(sub_weight, rel)), rounded ONCE!
+                sub_delta = round_half_away(sub_ev.delta_pa * eff_frac * eff_sub_w)
+                if p.pa is not None:
+                    sub_delta = max(p.ca, min(200, p.pa + sub_delta)) - p.pa
                 season_yr = sub_ev.season_year or default_season_year
                 comp_ref = sub_ev.competition_ref
                 vnet = sub_ev.virtual_season_net
                 diff = sub_ev.diff
                 exp_rat = sub_ev.expected_rating
                 lg_rat = sub_ev.league_rating
-                lg_apps = sub_ev.league_apps
-                lg_mins = sub_ev.league_minutes
                 reasons.append(
-                    f"alternatif yedek performansı (%{int(round(cfg.substitute_perf_weight*100))} ağırlık, "
+                    f"alternatif yedek performansı (%{int(round(eff_sub_w*100))} ağırlık, "
                     f"ham {sub_ev.delta_pa:+d} → {sub_delta:+d}) | {sub_ev.reason}"
                 )
             elif yr_ev is not None:
@@ -423,6 +445,10 @@ class FMDEV2Engine:
                     injury_relief_amount=act_res.injury_relief_amount,
                     injury_ratio=act_res.injury_ratio,
                     sub_delta=sub_delta,
+                    total_apps=tot_apps,
+                    total_minutes=tot_mins,
+                    playing_time_reliability=pt_rel,
+                    raw_pro_delta=raw_pro_d,
                     breakthrough_raw=bt_res.bonus_raw,
                     breakthrough_unapplied=float(bt_res.unapplied_cap) + bt_res.unapplied_rounding,
                     ca_budget_conflict=conflict,

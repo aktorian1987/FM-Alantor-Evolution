@@ -44,6 +44,7 @@ from fmde.v2.packages import (
     PeriodMode,
     resolve_user_evaluation_plan,
 )
+from fmde.v2.balance import ProtectiveBalanceReport, apply_gain_first_protective_balance
 from fmde.v2.professional import evaluate_professional_v2
 
 
@@ -57,6 +58,7 @@ class V2PackageRunResult:
     per_season_summaries: list[dict]
     summary: dict
     math_reconciliation_errors: int
+    protective_balance: ProtectiveBalanceReport | None = None
 
 
 def _build_ongoing_comp_map(loaded: LoadedSaveData) -> tuple[dict[int, list[SeasonLeagueRecord]], dict[int, dict]]:
@@ -266,6 +268,7 @@ def _build_activity_contexts_for_season(
     unverified_injury_uids: set[int],
     season_fraction: float,
     period_days: float,
+    injury_data_verified: bool = True,
 ) -> dict[int, PlayerActivityContext]:
     """Construct verified activity & injury-relief contexts.
 
@@ -273,11 +276,13 @@ def _build_activity_contexts_for_season(
       - Missing history row -> NEVER treated as 0 minutes (`has_match_opportunity_evidence=False`).
       - Unassigned (`65535`) or unmodeled/passive league -> NEVER penalized for missing minutes!
       - All verified minutes (league + cup + continental + non_competitive + international) are included.
+      - When `injury_data_verified=False`, players without verified injury intervals are protected
+        from unfair inactivity PA penalties (`has_unverified_duration_injury=True`).
     """
     out: dict[int, PlayerActivityContext] = {}
     for p in players:
         ivs = active_injuries_clamped.get(p.uid, ())
-        has_unver_inj = (p.uid in unverified_injury_uids) and (len(ivs) == 0)
+        has_unver_inj = ((p.uid in unverified_injury_uids) or (not injury_data_verified)) and (len(ivs) == 0)
 
         if ongoing_totals is not None:
             ot = ongoing_totals.get(p.uid)
@@ -314,6 +319,33 @@ def _build_activity_contexts_for_season(
     return out
 
 
+def _clamp_injuries_to_season_window(
+    active_injuries_raw: dict[int, list[tuple[date, date]]] | None,
+    season_year: int,
+    game_date: date,
+) -> dict[int, tuple[InjuryInterval, ...]]:
+    """Clamp verified injury intervals strictly to a completed season window (`yr-07-01 .. (yr+1)-06-30`)."""
+    if not active_injuries_raw:
+        return {}
+    win_start = date(season_year, 7, 1)
+    win_end = min(game_date, date(season_year + 1, 6, 30))
+    if win_end < win_start:
+        return {}
+    out: dict[int, tuple[InjuryInterval, ...]] = {}
+    for uid, ivs in active_injuries_raw.items():
+        clamped: list[InjuryInterval] = []
+        for d1, d2 in ivs:
+            if d1 is None or d2 is None or d2 < d1:
+                continue
+            c1 = max(d1, win_start)
+            c2 = min(d2, win_end)
+            if c1 <= c2:
+                clamped.append(InjuryInterval(start_date=c1, end_date=c2, source="verified_season"))
+        if clamped:
+            out[uid] = tuple(clamped)
+    return out
+
+
 def run_v2_package(
     loaded: LoadedSaveData,
     *,
@@ -325,6 +357,8 @@ def run_v2_package(
     youth_records: list[YouthCompetitionRecord] | None = None,
     active_injuries_raw: dict[int, list[tuple[date, date]]] | None = None,
     unverified_injury_uids: set[int] | None = None,
+    injury_data_verified: bool = True,
+    verified_injury_seasons: set[int] | None = None,
     last_committed_date: date | None = None,
     committed_seasons: set[int] | None = None,
     match_stats_player_pct: float = 0.0,
@@ -349,6 +383,22 @@ def run_v2_package(
         match_stats_player_pct=match_stats_player_pct,
         ongoing_stats_available=has_ongoing,
     )
+    # Injury coverage verification rules (FMAE-011.3 A1):
+    #   - Ongoing live window: verified iff caller passed `injury_data_verified=True` AND `active_injuries_raw is not None`.
+    #   - Completed past season `yr`: verified ONLY iff `injury_data_verified=True` AND `active_injuries_raw is not None`
+    #     AND `verified_injury_seasons` explicitly includes `yr` (NEVER assumed from calendar year or oldest injury date!).
+    ongoing_inj_verified = bool(injury_data_verified and active_injuries_raw is not None)
+    ver_hist_seasons = verified_injury_seasons if (injury_data_verified and active_injuries_raw is not None and verified_injury_seasons) else frozenset()
+
+    def _season_injury_context(yr: int) -> tuple[dict[int, tuple[InjuryInterval, ...]], set[int], bool]:
+        if yr in ver_hist_seasons:
+            return _clamp_injuries_to_season_window(active_injuries_raw, yr, gdate), unver_inj, True
+        return {}, set(), False
+
+    if not injury_data_verified:
+        extra_note = "Sakatlık verisi doğrulanamadığı için inaktivite PA cezası güvenlik gereği koruma altına alındı."
+        if extra_note not in plan.missing_data_notes:
+            plan = replace(plan, missing_data_notes=(*plan.missing_data_notes, extra_note))
 
     clamped_inj: dict[int, tuple[InjuryInterval, ...]] = {
         uid: clamp_active_injury_intervals(ivs, gdate)
@@ -358,7 +408,7 @@ def run_v2_package(
     engine = FMDEV2Engine(cfg)
 
     # Case A: Sub-season / short package (`1m`, `2m`, `3m`, `6m`, `half_season`, short `custom_range`)
-    if plan.period_fraction < 0.999:
+    if plan.period_fraction < 0.999 and not plan.blocked_by_default:
         use_ongoing = has_ongoing and plan.uses_ongoing_season
         if use_ongoing:
             comp_map = ongoing_comp
@@ -370,10 +420,11 @@ def run_v2_package(
                 player_hist_summary=player_hist_summary,
                 ongoing_totals=ongoing_totals,
                 modeled_comps=modeled,
-                active_injuries_clamped=clamped_inj,
-                unverified_injury_uids=unver_inj,
+                active_injuries_clamped=clamped_inj if ongoing_inj_verified else {},
+                unverified_injury_uids=unver_inj if ongoing_inj_verified else set(),
                 season_fraction=plan.period_fraction,
                 period_days=365.0 * plan.period_fraction,
+                injury_data_verified=ongoing_inj_verified,
             )
             eff_youth = youth_records if youth_records is not None else _extract_non_competitive_records_for_season(
                 loaded, season_year=s_yr, use_ongoing=True
@@ -381,19 +432,21 @@ def run_v2_package(
             # Ongoing season elapsed months (Aug -> game_date, clamped 3..12) so we NEVER over-annualize!
             ambig_months = max(3.0, min(12.0, plan.period_fraction * 12.0))
         else:
-            s_yr = completed_years[-1] if completed_years else (gdate.year - 1)
+            s_yr = plan.target_completed_seasons[-1]
             comp_map = by_year_comp.get(s_yr, {})
             modeled = _get_modeled_competitions(comp_map)
+            s_inj, s_unver, s_inj_ver = _season_injury_context(s_yr)
             act_ctx = _build_activity_contexts_for_season(
                 loaded.players,
                 season_year=s_yr,
                 player_hist_summary=player_hist_summary,
                 ongoing_totals=None,
                 modeled_comps=modeled,
-                active_injuries_clamped=clamped_inj,
-                unverified_injury_uids=unver_inj,
+                active_injuries_clamped=s_inj,
+                unverified_injury_uids=s_unver,
                 season_fraction=plan.period_fraction,
                 period_days=365.0 * plan.period_fraction,
+                injury_data_verified=s_inj_ver,
             )
             eff_youth = youth_records if youth_records is not None else _extract_non_competitive_records_for_season(
                 loaded, season_year=s_yr, use_ongoing=False
@@ -414,17 +467,21 @@ def run_v2_package(
             allow_roll_season=False,  # Partial season NEVER triggers RollSeason (§11)
             ambiguous_data_months=ambig_months,
         )
-        s = res.summary
+        bal_evals, bal_rep = apply_gain_first_protective_balance(res.evaluations, plan.package_max_cap)
+        bal_res = V2RunResult(cfg, gdate, res.normalization, bal_evals, res.next_states, plan.package_max_cap)
+        s = bal_res.summary
+        s["protective_balance"] = bal_rep.to_dict()
         math_err = _check_summary_math(s)
         return V2PackageRunResult(
             plan=plan,
             config=cfg,
             game_date=gdate,
             seasons_evaluated=(s_yr,),
-            evaluations=res.evaluations,
+            evaluations=bal_evals,
             per_season_summaries=[{"season_year": s_yr, **s}],
             summary=s,
             math_reconciliation_errors=math_err,
+            protective_balance=bal_rep,
         )
 
     # Case B: Single completed season (`full_season`, `1y`)
@@ -435,16 +492,18 @@ def run_v2_package(
         lookback_states = _compute_readonly_rollseason_lookback(loaded.players, prior_years, by_year_comp, cfg)
         comp_yr = by_year_comp.get(yr, {})
         modeled = _get_modeled_competitions(comp_yr)
+        s_inj, s_unver, s_inj_ver = _season_injury_context(yr)
         act_ctx = _build_activity_contexts_for_season(
             loaded.players,
             season_year=yr,
             player_hist_summary=player_hist_summary,
             ongoing_totals=None,
             modeled_comps=modeled,
-            active_injuries_clamped=clamped_inj,
-            unverified_injury_uids=unver_inj,
+            active_injuries_clamped=s_inj,
+            unverified_injury_uids=s_unver,
             season_fraction=1.0,
             period_days=365.0,
+            injury_data_verified=s_inj_ver,
         )
         eff_youth = youth_records if youth_records is not None else _extract_non_competitive_records_for_season(
             loaded, season_year=yr, use_ongoing=False
@@ -462,21 +521,32 @@ def run_v2_package(
             allow_roll_season=True,
             ambiguous_data_months=12.0,
         )
-        s = res.summary
+        bal_evals, bal_rep = apply_gain_first_protective_balance(res.evaluations, cfg.real_pa_season_cap)
+        bal_res = V2RunResult(cfg, gdate, res.normalization, bal_evals, res.next_states, cfg.real_pa_season_cap)
+        s = bal_res.summary
+        s["protective_balance"] = bal_rep.to_dict()
         math_err = _check_summary_math(s)
         return V2PackageRunResult(
             plan=plan,
             config=cfg,
             game_date=gdate,
             seasons_evaluated=(yr,),
-            evaluations=res.evaluations,
+            evaluations=bal_evals,
             per_season_summaries=[{"season_year": yr, **s}],
             summary=s,
             math_reconciliation_errors=math_err,
+            protective_balance=bal_rep,
         )
 
     # Case C: Multi-season chronological package (`2y`, `3y`, `5y`, `all_career`, long `custom_range`)
     if not target_seasons:
+        warn_note = "Seçilen tarih aralığı/paket için doğrulanmış geçmiş sezon verisi bulunamadı; yanıltıcı tam analiz üretilmedi."
+        if warn_note not in plan.missing_data_notes:
+            plan = replace(
+                plan,
+                missing_data_notes=(*plan.missing_data_notes, warn_note),
+                blocked_by_default=True,
+            )
         empty_s = V2RunResult(cfg, gdate, None, [], {}, plan.package_max_cap).summary
         return V2PackageRunResult(plan, cfg, gdate, (), [], [], empty_s, 0)
 
@@ -487,6 +557,7 @@ def run_v2_package(
 
     # Accumulate per-mechanism sums across the chronological seasons
     acc_pro: dict[int, int] = defaultdict(int)
+    acc_raw_pro: dict[int, int] = defaultdict(int)
     acc_sub: dict[int, int] = defaultdict(int)
     acc_youth: dict[int, int] = defaultdict(int)
     acc_res: dict[int, int] = defaultdict(int)
@@ -520,8 +591,8 @@ def run_v2_package(
             )
             for uid, st in carry_roll.items()
         }
-        # Only pass active injury intervals to the most recent season
-        inj_for_yr = clamped_inj if yr == latest_ref_yr else {}
+        # Only use injury intervals & Inactivity for seasons explicitly verified for injury coverage (FMAE-011.3 A1)
+        inj_for_yr, unver_for_yr, inj_ver_for_yr = _season_injury_context(yr)
         comp_yr = by_year_comp.get(yr, {})
         modeled = _get_modeled_competitions(comp_yr)
         act_ctx = _build_activity_contexts_for_season(
@@ -531,9 +602,10 @@ def run_v2_package(
             ongoing_totals=None,
             modeled_comps=modeled,
             active_injuries_clamped=inj_for_yr,
-            unverified_injury_uids=unver_inj if yr == latest_ref_yr else set(),
+            unverified_injury_uids=unver_for_yr,
             season_fraction=1.0,
             period_days=365.0,
+            injury_data_verified=inj_ver_for_yr,
         )
         eff_youth = (
             youth_records
@@ -563,6 +635,7 @@ def run_v2_package(
                 if ev.final_delta_pa != 0 and ev.new_pa is not None:
                     running_pa[ev.uid] = ev.new_pa
                 acc_pro[ev.uid] += ev.pro_delta
+                acc_raw_pro[ev.uid] += ev.raw_pro_delta
                 acc_sub[ev.uid] += ev.sub_delta
                 acc_youth[ev.uid] += ev.youth_delta
                 acc_res[ev.uid] += ev.reserve_delta
@@ -622,21 +695,28 @@ def run_v2_package(
                 base_activity_loss=round(acc_base_act[p.uid], 2),
                 injury_relief_amount=round(acc_inj_rel[p.uid], 2),
                 sub_delta=acc_sub[p.uid],
+                total_apps=le.total_apps if le else 0,
+                total_minutes=le.total_minutes if le else 0,
+                playing_time_reliability=le.playing_time_reliability if le else None,
+                raw_pro_delta=acc_raw_pro[p.uid],
             )
         )
 
-    cum_res = V2RunResult(cfg, gdate, None, final_evals, carry_roll, plan.package_max_cap)
+    bal_evals, bal_rep = apply_gain_first_protective_balance(final_evals, plan.package_max_cap)
+    cum_res = V2RunResult(cfg, gdate, None, bal_evals, carry_roll, plan.package_max_cap)
     cum_s = cum_res.summary
+    cum_s["protective_balance"] = bal_rep.to_dict()
     math_errors += _check_summary_math(cum_s)
     return V2PackageRunResult(
         plan=plan,
         config=cfg,
         game_date=gdate,
         seasons_evaluated=tuple(target_seasons),
-        evaluations=final_evals,
+        evaluations=bal_evals,
         per_season_summaries=per_season_summaries,
         summary=cum_s,
         math_reconciliation_errors=math_errors,
+        protective_balance=bal_rep,
     )
 
 

@@ -9,8 +9,8 @@ import json
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-V2_ALGORITHM_VERSION = "fmde_v2.0"
-V2_CONFIG_VERSION = "v2.0_2026_12_16"
+V2_ALGORITHM_VERSION = "fmde_v2.2"
+V2_CONFIG_VERSION = "v2.2_2026_12_20"
 
 
 @dataclass(frozen=True, slots=True)
@@ -31,13 +31,18 @@ class FMDEV2Config:
     enable_injury: bool = False  # Legacy independent injury PA penalty REMOVED from v2.0
     enable_roll_season: bool = True
 
-    # Professional performance core (§3) & Substitute alternative path (FMD-012.2 §3)
+    # Professional performance core (§3), Playing Time Reliability (v2.1) & Substitute path
     reconcile_ramp_step: float = 0.05
     deadband: float = 0.08
     virtual_season_cap: int = 12
     real_pa_season_cap: int = 12
     up_block_ca: int = 190
-    substitute_perf_weight: float = 0.50  # Symmetric %50 weight for benched-only players
+    substitute_perf_weight: float = 0.50  # Symmetric %50 weight ceiling for benched-only players
+    enable_playing_time_reliability: bool = True
+    reliability_min_minutes: float = 250.0
+    reliability_full_minutes: float = 1800.0
+    reliability_min_weight: float = 0.25
+    reliability_max_weight: float = 1.00
 
     # Potential breakthrough bonus (§7)
     breakthrough_max_bonus: float = 0.20
@@ -122,6 +127,10 @@ class FMDEV2Config:
             errs.append("Sakatlık hafifletme katsayısı 0.00 ile 1.00 arasında olmalıdır.")
         if not (0.0 <= self.substitute_perf_weight <= 1.0):
             errs.append("Yedek oyuncu performans ağırlığı 0.00 ile 1.00 arasında olmalıdır.")
+        if not (0.0 <= self.reliability_min_minutes < self.reliability_full_minutes <= 5000.0):
+            errs.append("Oynama süresi güvenilirlik dakika aralığı geçersiz.")
+        if not (0.0 < self.reliability_min_weight <= self.reliability_max_weight <= 1.0):
+            errs.append("Oynama süresi güvenilirlik ağırlık aralığı 0.0 < min <= max <= 1.0 olmalıdır.")
         for label, val in (
             ("18-20 yaş katsayısı", self.activity_age_18_20),
             ("21-23 yaş katsayısı", self.activity_age_21_23),
@@ -132,6 +141,26 @@ class FMDEV2Config:
             if not (0.0 <= val <= 1.5):
                 errs.append(f"{label} 0.00 ile 1.50 arasında olmalıdır.")
         return errs
+
+    def playing_time_reliability(self, total_minutes: int, period_fraction: float = 1.0) -> float:
+        """Continuous symmetric playing-time reliability multiplier (fmde_v2.1).
+
+        Full season (`period_fraction=1.0`): 250 min -> 0.25, 1800+ min -> 1.00.
+        Short periods scale full reference proportionally (e.g. 0.5 -> 900 min, 1/12 -> 150 min)
+        with safe zero-division protection when `full_ref <= min_ref`.
+        """
+        if not self.enable_playing_time_reliability:
+            return 1.0
+        frac = max(1.0 / 12.0, min(1.0, period_fraction))
+        full_ref = self.reliability_full_minutes * frac
+        min_ref = min(self.reliability_min_minutes, full_ref)
+        if total_minutes >= full_ref:
+            return self.reliability_max_weight
+        span = full_ref - min_ref
+        if span <= 1e-9:
+            return self.reliability_max_weight
+        progress = max(0.0, min(1.0, (float(total_minutes) - min_ref) / span))
+        return self.reliability_min_weight + (self.reliability_max_weight - self.reliability_min_weight) * progress
 
     def activity_age_mult(self, age: int | None) -> float:
         if age is None or age < self.activity_exempt_below_age:

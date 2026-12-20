@@ -11,10 +11,12 @@ from __future__ import annotations
 import hashlib
 import struct
 import threading
+import time
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
+from typing import Any, Callable
 
 from fmde.live_memory import LiveFM27Reader, LiveSessionStatus
 from fmde.live_provider import LiveGameDataProvider
@@ -43,6 +45,7 @@ class V2PreviewBundle:
     loaded: LoadedSaveData
     live_status: LiveSessionStatus | None
     package_result: V2PackageRunResult
+    telemetry: dict[str, Any] = field(default_factory=dict)
 
 
 class FMDEV2Service:
@@ -63,6 +66,8 @@ class FMDEV2Service:
         custom_end_date: date | None = None,
         config: FMDEV2Config | None = None,
         provider: LiveGameDataProvider | None = None,
+        cancel_cb: Callable[[], bool] | None = None,
+        progress_cb: Callable[[int, str], None] | None = None,
     ) -> V2PreviewBundle:
         """Stateless live FM27 preview (requires ZERO SQLite DB, career tracking, or snapshots)."""
         return self.preview_live(
@@ -72,6 +77,8 @@ class FMDEV2Service:
             custom_end_date=custom_end_date,
             config=config,
             provider=provider,
+            cancel_cb=cancel_cb,
+            progress_cb=progress_cb,
         )
 
     def apply_live_stateless(
@@ -104,13 +111,16 @@ class FMDEV2Service:
                 for e in bundle.package_result.evaluations
                 if e.final_delta_pa != 0 and e.old_pa is not None and e.new_pa is not None and e.uid not in excl
             ]
+            if getattr(getattr(bundle.package_result, "plan", None), "blocked_by_default", False):
+                raise ValueError("Doğrulanmış dönem verisi yok.")
             report = lw.apply_pa_updates(
                 edits,
                 expected_session_token=bundle.live_status.session_token,
                 expected_game_date=bundle.game_date,
                 user_confirmed=True,
             )
-            if report.status_code != "TAMAMLANDI" or report.failed_count > 0:
+            succeeded = bool(report.applied_count or report.failed_count)
+            if report.status_code != "TAMAMLANDI" or report.failed_count or report.skipped_count:
                 raise RuntimeError(f"{report.status_code}: {report.message} (başarısız: {report.failed_count})")
             succeeded = True
             return report
@@ -182,59 +192,34 @@ class FMDEV2Service:
         custom_end_date: date | None = None,
         config: FMDEV2Config | None = None,
         provider: LiveGameDataProvider | None = None,
+        cancel_cb: Callable[[], bool] | None = None,
+        progress_cb: Callable[[int, str], None] | None = None,
     ) -> V2PreviewBundle:
         prov = provider or LiveGameDataProvider()
-        st = prov.probe_status()
-        if st.status_code != "HAZIR":
-            raise RuntimeError(f"Canlı FM27 oturumu hazır değil ({st.status_code}): {st.message}")
-
-        loaded = prov.load_all()
-        # Read-only active injuries (+0x70) and historical unverified sev>=2 (+0xD0)
-        active_inj: dict[int, list[tuple[date, date]]] = {}
-        unver_inj_uids: set[int] = set()
         try:
-            reader = LiveFM27Reader()
-            rst = reader.probe_status()
-            if rst.status_code == "HAZIR":
-                active_inj, _ = reader.read_injury_intervals_readonly(rst)
-                hist_recs, _ = reader.read_injury_history_readonly(rst)
-                if hist_recs and rst.profile and rst.module_base:
-                    # Map person_index -> uid for severity>=2 protection
-                    pair = reader.backend.read_bytes(rst.module_base + rst.profile.players_rva, 16)
-                    if pair and len(pair) == 16:
-                        pb, pe = struct.unpack("<QQ", pair)
-                        if pe > pb and ((pe - pb) & 7) == 0:
-                            pl_ptrs = struct.unpack(f"<{(pe - pb)//8}Q", reader.backend.read_bytes(pb, pe - pb))
-                            lo = reader.layout
-                            pidx_to_uid: dict[int, int] = {}
-                            for addr in pl_ptrs:
-                                if not addr or addr < 0x10000:
-                                    continue
-                                rtti = reader._read_rtti(addr, rst.module_base, rst.size_of_image or 0)
-                                shift = lo.player_person_shift_dual if (rtti and "ACTUAL_PLAYER_AND_NON_PLAYER" in rtti) else 0
-                                if rtti and "ACTUAL_PLAYER" not in rtti:
-                                    continue
-                                uid_b = reader.backend.read_bytes(addr + lo.player_uid + shift, 4)
-                                p108_b = reader.backend.read_bytes(addr + lo.player_stats, 8)
-                                if uid_b and p108_b:
-                                    p108 = struct.unpack("<Q", p108_b)[0]
-                                    if p108 and p108 > 0x10000:
-                                        idx_b = reader.backend.read_bytes(p108 + 0x60, 4)
-                                        if idx_b and len(idx_b) == 4:
-                                            pidx_to_uid[struct.unpack("<I", idx_b)[0]] = struct.unpack("<I", uid_b)[0]
-                            for r in hist_recs:
-                                if r.severity_code >= 2:
-                                    u = pidx_to_uid.get(r.player_row_id)
-                                    if u is not None:
-                                        unver_inj_uids.add(u)
-        except Exception:
-            pass
+            loaded = prov.load_all(cancel_cb=cancel_cb, progress_cb=progress_cb)
+            st = getattr(prov, "last_status", None) or prov.probe_status()
+            if st.status_code != "HAZIR" or st.game_date != loaded.metadata.game_date:
+                raise RuntimeError("OTURUM_DEGISTI")
+        finally:
+            if provider is None:
+                prov.reader.close()
+        if cancel_cb and cancel_cb():
+            raise RuntimeError("IPTAL_EDILDI")
+        if progress_cb:
+            progress_cb(88, "analyzing")
+
+        # Reuse single-pass injury data collected by prov (ZERO redundant reader or player loops!)
+        active_inj: dict[int, list[tuple[date, date]]] = dict(getattr(prov, "last_active_injuries", {}) or {})
+        unver_inj_uids: set[int] = set(getattr(prov, "last_unverified_injury_uids", set()) or set())
+        inj_verified = bool(getattr(prov, "last_injury_verified", True))
 
         career_label = f"Canlı Kariyer ({st.profile.name if st.profile else 'FM27'})"
         career_id, branch_id = self._derive_career_id(loaded, "live", career_label)
         last_dt_s = self.store.get_last_committed_date(career_id, branch_id) if self.store is not None else None
         last_dt = date.fromisoformat(last_dt_s[:10]) if last_dt_s else None
 
+        t_an0 = time.perf_counter()
         res = run_v2_package(
             loaded,
             package=package,
@@ -244,10 +229,70 @@ class FMDEV2Service:
             config=config,
             active_injuries_raw=active_inj,
             unverified_injury_uids=unver_inj_uids,
+            injury_data_verified=inj_verified,
             last_committed_date=last_dt,
             match_stats_player_pct=0.0,
         )
+        analysis_sec = round(time.perf_counter() - t_an0, 3)
+
         ver_str = f"FM27 {st.profile.name} ({st.profile.storefront})" if st.profile else "FM27 Live"
+        rstats = dict(getattr(prov, "last_read_stats", {}) or {})
+        dsources = dict(getattr(prov, "last_data_sources", {}) or {})
+        s = res.summary
+        telemetry: dict[str, Any] = {
+            "data_sources": dsources,
+            "player_read_summary": {
+                "scanned": rstats.get("scanned", len(loaded.players)),
+                "valid": rstats.get("valid", len(loaded.players)),
+                "skipped_rtti": rstats.get("skipped_rtti", 0),
+                "skipped_invalid": rstats.get("skipped_invalid", 0),
+                "duplicate_uid": rstats.get("duplicate_uid", 0),
+            },
+            "stats_coverage": {
+                "current_season_league": rstats.get("with_league_stats", 0),
+                "current_season_cup": rstats.get("with_cup_stats", 0),
+                "current_season_continental": rstats.get("with_cont_stats", 0),
+                "current_season_overall": rstats.get("with_overall_stats", 0),
+                "history_players": rstats.get("history_players_with_history", 0),
+                "history_rows": rstats.get("history_total_rows", len(loaded.season_history_rows)),
+                "seasons_evaluated": list(res.seasons_evaluated),
+            },
+            "injury_coverage": {
+                "active_injury_players": rstats.get("active_injury_players", len(active_inj)),
+                "past_injury_players": rstats.get("past_injury_players", 0),
+                "unverified_injury_players": rstats.get("unverified_injury_players", len(unver_inj_uids)),
+                "injury_data_verified": inj_verified,
+            },
+            "timing": {
+                "data_collection_seconds": float(getattr(prov, "last_collection_seconds", 0.0) or 0.0),
+                "analysis_seconds": analysis_sec,
+            },
+            "evaluation_scope": {
+                "selected_package": package.value,
+                "effective_cap": res.plan.package_max_cap,
+                "reliability": res.plan.reliability.value,
+                "uses_ongoing_season": res.plan.uses_ongoing_season,
+                "seasons_evaluated": list(res.seasons_evaluated),
+                "missing_data_notes": list(res.plan.missing_data_notes),
+            },
+            "aggregate_pa_summary": {
+                "total_players": s.get("total_players", len(loaded.players)),
+                "evaluated": s.get("evaluated", 0),
+                "up": s.get("up", 0),
+                "down": s.get("down", 0),
+                "unchanged": s.get("unchanged", 0),
+                "skipped": s.get("skipped", 0),
+                "total_gained": s.get("total_gained", 0),
+                "total_lost": s.get("total_lost", 0),
+                "net_pa": s.get("net_pa", 0),
+            },
+            "live_write_lock": {
+                "live_write_verified": bool(st.profile and st.profile.live_write_verified),
+                "live_write_enabled": bool(st.profile and st.profile.live_write_enabled),
+                "apply_locked": not bool(st.profile and st.profile.live_write_enabled),
+                "rollback_locked": not bool(st.profile and st.profile.live_write_enabled),
+            },
+        }
         return V2PreviewBundle(
             tx_token=f"tx_{uuid.uuid4().hex[:14]}",
             source_kind="live",
@@ -262,6 +307,7 @@ class FMDEV2Service:
             loaded=loaded,
             live_status=st,
             package_result=res,
+            telemetry=telemetry,
         )
 
     def _acquire_tx(self, tx_token: str) -> None:
@@ -361,7 +407,8 @@ class FMDEV2Service:
                 expected_game_date=bundle.game_date,
                 user_confirmed=True,
             )
-            if report.status_code != "TAMAMLANDI" or report.failed_count > 0:
+            succeeded = bool(report.applied_count or report.failed_count)
+            if report.status_code != "TAMAMLANDI" or report.failed_count or report.skipped_count:
                 raise RuntimeError(f"{report.status_code}: {report.message} (başarısız: {report.failed_count})")
 
             s_yr = bundle.package_result.seasons_evaluated[-1] if bundle.package_result.seasons_evaluated else bundle.game_date.year

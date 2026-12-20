@@ -15,7 +15,7 @@ import sys
 from datetime import date
 from pathlib import Path
 
-from PySide6.QtCore import QDate, Qt, QTimer
+from PySide6.QtCore import QDate, QStandardPaths, Qt, QTimer
 from PySide6.QtGui import QIcon, QPixmap
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -63,10 +63,16 @@ from fmde_desktop import (
 )
 from fmde_desktop.charts import BarChartWidget
 from fmde_desktop.config import DesktopSettings
+from fmde_desktop.global_analysis_tab import GlobalAnalysisTab
 from fmde_desktop.i18n import fmt_date, fmt_float, fmt_int, tr, translate_reason
 from fmde_desktop.models_qt import PlayerFilterProxyModel, PlayerTableModel
 from fmde_desktop.theme import get_stylesheet
-from fmde_desktop.workers import FMAELiveAnalyzeWorker, FMAELiveApplyWorker, LiveProbeWorker
+from fmde_desktop.workers import (
+    FMAELiveAnalyzeWorker,
+    FMAELiveApplyWorker,
+    GlobalAnalyticsWorker,
+    LiveProbeWorker,
+)
 
 PACKAGE_ORDER = [
     DevelopmentPackage.MONTH_1,
@@ -148,6 +154,15 @@ class MainWindow(QMainWindow):
         self._probe_worker: LiveProbeWorker | None = None
         self._analyze_worker: FMAELiveAnalyzeWorker | None = None
         self._apply_worker: FMAELiveApplyWorker | None = None
+        self._analytics_rows: list | None = None
+        self._analytics_generation: int = 0
+        self._analytics_is_new_analysis: bool = True
+        self._analytics_worker: GlobalAnalyticsWorker | None = None
+        self._analytics_stale_workers: list[GlobalAnalyticsWorker] = []
+        self._analytics_debounce_timer = QTimer(self)
+        self._analytics_debounce_timer.setSingleShot(True)
+        self._analytics_debounce_timer.setInterval(150)
+        self._analytics_debounce_timer.timeout.connect(self._dispatch_global_analytics)
 
         self.resize(1340, 860)
         self.setMinimumSize(1024, 680)
@@ -162,6 +177,7 @@ class MainWindow(QMainWindow):
 
         self._build_overview_tab()
         self._build_players_tab()
+        self._build_global_analysis_tab()
         self._build_reports_tab()
         self._build_settings_tab()
         self._build_about_tab()
@@ -209,6 +225,21 @@ class MainWindow(QMainWindow):
         title_col.addWidget(self.lbl_brand_slogan)
         hl.addLayout(title_col)
         hl.addStretch()
+
+        # Top-right quick TR / EN language switcher (preserves red-black theme & analysis state)
+        lang_box = QHBoxLayout()
+        lang_box.setSpacing(4)
+        self.btn_lang_tr = QPushButton("TR")
+        self.btn_lang_tr.setFixedSize(42, 30)
+        self.btn_lang_tr.setCursor(Qt.PointingHandCursor)
+        self.btn_lang_tr.clicked.connect(lambda _c=False: self._on_quick_lang_clicked("tr"))
+        self.btn_lang_en = QPushButton("EN")
+        self.btn_lang_en.setFixedSize(42, 30)
+        self.btn_lang_en.setCursor(Qt.PointingHandCursor)
+        self.btn_lang_en.clicked.connect(lambda _c=False: self._on_quick_lang_clicked("en"))
+        lang_box.addWidget(self.btn_lang_tr)
+        lang_box.addWidget(self.btn_lang_en)
+        hl.addLayout(lang_box)
         lay.addWidget(hdr)
 
         # 1. Live Connection Group
@@ -228,6 +259,8 @@ class MainWindow(QMainWindow):
         self.btn_refresh = QPushButton()
         self.btn_refresh.setObjectName("PrimaryButton")
         self.btn_refresh.clicked.connect(self.refresh_live_connection)
+        self.btn_save_diag = QPushButton()
+        self.btn_save_diag.clicked.connect(lambda _checked=False: self.save_compatibility_report())
 
         gl.addWidget(self.lbl_c_status, 0, 0)
         gl.addWidget(self.lbl_val_status, 0, 1, 1, 5)
@@ -238,6 +271,7 @@ class MainWindow(QMainWindow):
         gl.addWidget(self.lbl_val_plat, 1, 3)
         gl.addWidget(self.lbl_c_date, 1, 4)
         gl.addWidget(self.lbl_val_date, 1, 5)
+        gl.addWidget(self.btn_save_diag, 1, 6)
         gl.addWidget(self.lbl_c_pl, 2, 0)
         gl.addWidget(self.lbl_val_pl, 2, 1)
         lay.addWidget(self.grp_live)
@@ -386,6 +420,7 @@ class MainWindow(QMainWindow):
 
         splitter = QSplitter(Qt.Vertical)
         self.player_model = PlayerTableModel(self.lang)
+        self.player_model.exclusionsChanged.connect(self._on_exclusions_changed)
         self.player_proxy = PlayerFilterProxyModel()
         self.player_proxy.setSourceModel(self.player_model)
 
@@ -616,6 +651,13 @@ class MainWindow(QMainWindow):
         self.tabs.addTab(scroll, "About")
 
     # =========================================================================
+    # TAB 6: GLOBAL ANALİZ / GLOBAL ANALYSIS (FMAE-010.3)
+    # =========================================================================
+    def _build_global_analysis_tab(self) -> None:
+        self.global_analysis_tab = GlobalAnalysisTab(self.lang, self)
+        self.tabs.addTab(self.global_analysis_tab, "Global Analysis")
+
+    # =========================================================================
     # Language Application (Instant TR / EN switching without affecting algorithm)
     # =========================================================================
     def _on_lang_changed(self) -> None:
@@ -624,16 +666,49 @@ class MainWindow(QMainWindow):
         self.settings.save()
         self.apply_language(new_lang)
 
+    def _update_quick_lang_buttons(self) -> None:
+        active_ss = (
+            "QPushButton { background: #EF3340; color: #FFFFFF; border: 1px solid #EF3340; "
+            "border-radius: 5px; font-weight: 700; padding: 0px; }"
+        )
+        idle_ss = (
+            "QPushButton { background: #1A1A1E; color: #A1A1AA; border: 1px solid #32323A; "
+            "border-radius: 5px; font-weight: 600; padding: 0px; } "
+            "QPushButton:hover { border-color: #EF3340; color: #FFFFFF; }"
+        )
+        if hasattr(self, "btn_lang_tr") and hasattr(self, "btn_lang_en"):
+            self.btn_lang_tr.setStyleSheet(active_ss if self.lang == "tr" else idle_ss)
+            self.btn_lang_en.setStyleSheet(active_ss if self.lang == "en" else idle_ss)
+
+    def _on_quick_lang_clicked(self, lang: str) -> None:
+        if lang not in ("tr", "en") or lang == self.lang:
+            return
+        self.settings.language = lang
+        try:
+            self.settings.save()
+        except Exception:
+            pass
+        if hasattr(self, "cmb_lang"):
+            self.cmb_lang.blockSignals(True)
+            idx = self.cmb_lang.findData(lang)
+            if idx >= 0:
+                self.cmb_lang.setCurrentIndex(idx)
+            self.cmb_lang.blockSignals(False)
+        self.apply_language(lang)
+
     def apply_language(self, lang: str) -> None:
         self.lang = lang
+        self._update_quick_lang_buttons()
         t = lambda k, **kw: tr(lang, k, **kw)
 
         self.setWindowTitle(t("window_title", ver=APP_VERSION))
         self.tabs.setTabText(0, t("tab_overview"))
         self.tabs.setTabText(1, t("tab_players"))
-        self.tabs.setTabText(2, t("tab_reports"))
-        self.tabs.setTabText(3, t("tab_settings"))
-        self.tabs.setTabText(4, t("tab_about"))
+        self.tabs.setTabText(2, t("tab_global_analysis"))
+        self.tabs.setTabText(3, t("tab_reports"))
+        self.tabs.setTabText(4, t("tab_settings"))
+        self.tabs.setTabText(5, t("tab_about"))
+        self.global_analysis_tab.retranslate(lang)
 
         self.lbl_brand_slogan.setText(f"{t('slogan')}  •  {t('slogan_sub')}")
         self.grp_live.setTitle(t("grp_live_conn"))
@@ -643,6 +718,7 @@ class MainWindow(QMainWindow):
         self.lbl_c_date.setText(t("lbl_game_date"))
         self.lbl_c_pl.setText(t("lbl_players_live"))
         self.btn_refresh.setText(t("btn_refresh_conn"))
+        self.btn_save_diag.setText(t("btn_save_diag"))
 
         self.grp_pkg.setTitle(t("grp_package"))
         self.lbl_pkg_sel.setText(t("lbl_package"))
@@ -654,8 +730,12 @@ class MainWindow(QMainWindow):
         cur_pkg = self.cmb_package.currentData() or self.settings.v2_package
         self.cmb_package.blockSignals(True)
         self.cmb_package.clear()
-        for pkg in PACKAGE_ORDER:
-            self.cmb_package.addItem(t(f"pkg_{pkg.value}"), pkg.value)
+        self.cmb_package.setToolTip(t("pkg_combo_tooltip"))
+        tip_sfx = t("pkg_tip_suffix")
+        for idx_p, pkg in enumerate(PACKAGE_ORDER):
+            lbl_p = t(f"pkg_{pkg.value}")
+            self.cmb_package.addItem(lbl_p, pkg.value)
+            self.cmb_package.setItemData(idx_p, f"{lbl_p} — {tip_sfx}", Qt.ToolTipRole)
         idx = self.cmb_package.findData(cur_pkg)
         if idx >= 0:
             self.cmb_package.setCurrentIndex(idx)
@@ -745,7 +825,10 @@ class MainWindow(QMainWindow):
         if self._last_live_status is not None:
             self._render_live_status(self._last_live_status)
         if self.current_bundle is not None:
+            enabled = self.btn_apply.isEnabled()
             self._render_bundle(self.current_bundle)
+            if not enabled:
+                self.btn_apply.setEnabled(False)
 
     # =========================================================================
     # Non-Blocking Live Connection Auto-Connect / Disconnect / Reconnect
@@ -779,17 +862,26 @@ class MainWindow(QMainWindow):
                 self.current_bundle = None
                 self.btn_apply.setEnabled(False)
                 self.lbl_apply_status.setText(tr(self.lang, "lbl_apply_stale"))
+                self._invalidate_global_analytics(stale=True)
 
     def _render_live_status(self, st: LiveSessionStatus) -> None:
         t = lambda k, **kw: tr(self.lang, k, **kw)
         if st.status_code == "HAZIR" and st.profile is not None:
-            self.lbl_val_status.setText(f"● {t('status_ready')}")
-            self.lbl_val_status.setStyleSheet("color: #22C55E; font-weight: 700; background: transparent;")
+            if getattr(st.profile, "live_write_verified", False):
+                self.lbl_val_status.setText(f"● {t('status_ready')}")
+                self.lbl_val_status.setStyleSheet("color: #22C55E; font-weight: 700; background: transparent;")
+            elif getattr(st.profile, "live_write_enabled", False):
+                self.lbl_val_status.setText(f"● {t('status_ready_rc')}")
+                self.lbl_val_status.setStyleSheet("color: #22C55E; font-weight: 700; background: transparent;")
+            else:
+                self.lbl_val_status.setText(f"● {t('status_ready_readonly_beta')}")
+                self.lbl_val_status.setStyleSheet("color: #F59E0B; font-weight: 700; background: transparent;")
+                self.btn_apply.setEnabled(False)
             self.lbl_val_ver.setText(st.profile.name)
             self.lbl_val_plat.setText(st.profile.storefront.upper())
             self.lbl_val_date.setText(fmt_date(st.game_date, self.lang))
             self.lbl_val_pl.setText(fmt_int(st.player_count, self.lang))
-            if not (self._analyze_worker and self._analyze_worker.isRunning()):
+            if not any(w and w.isRunning() for w in (self._analyze_worker, self._apply_worker)):
                 self.btn_analyze.setEnabled(True)
         else:
             code_map = {
@@ -798,16 +890,128 @@ class MainWindow(QMainWindow):
                 "DESTEKLENMEYEN_SURUM": "status_unsupported",
                 "BAGLANTI_KESILDI": "status_disconnected",
             }
-            msg = t(code_map.get(st.status_code, "status_waiting"))
+            plat_str = st.profile.storefront.upper() if st.profile else "-"
+            ver_str = st.profile.name if st.profile else "-"
+            if st.status_code == "DESTEKLENMEYEN_SURUM":
+                # Identify real platform & FM version safely (read-only) so the message is informative
+                det_plat, det_ver = self._detect_unsupported_platform_version(st)
+                if det_plat and det_plat != "UNAVAILABLE":
+                    plat_str = det_plat.upper()
+                if det_ver and det_ver != "UNAVAILABLE":
+                    ver_str = det_ver
+                msg = t("status_unsupported_detail", plat=plat_str, ver=ver_str)
+            else:
+                msg = t(code_map.get(st.status_code, "status_waiting"))
             self.lbl_val_status.setText(f"● {msg}")
             col = "#EF3340" if st.status_code == "DESTEKLENMEYEN_SURUM" else "#F59E0B"
             self.lbl_val_status.setStyleSheet(f"color: {col}; font-weight: 700; background: transparent;")
-            self.lbl_val_ver.setText(st.profile.name if st.profile else "-")
-            self.lbl_val_plat.setText(st.profile.storefront.upper() if st.profile else "-")
+            self.lbl_val_ver.setText(ver_str)
+            self.lbl_val_plat.setText(plat_str)
             self.lbl_val_date.setText(fmt_date(st.game_date, self.lang))
             self.lbl_val_pl.setText(fmt_int(st.player_count, self.lang) if st.player_count else "-")
             self.btn_analyze.setEnabled(False)
             self.btn_apply.setEnabled(False)
+
+    def _detect_unsupported_platform_version(self, st: LiveSessionStatus) -> tuple[str, str]:
+        """Read-only platform & FM version lookup for unsupported builds (never forces memory reads)."""
+        if st.profile is not None:
+            return st.profile.storefront.upper(), st.profile.name
+        if st.pid is None or not st.process_name:
+            return "UNKNOWN", "UNAVAILABLE"
+        try:
+            from fmde_diagnostics.collector import Win32ReadOnlyDiagnosticInspector
+
+            insp = Win32ReadOnlyDiagnosticInspector()
+            _, plug, plat, _, ed_type, _ = insp.inspect_process_modules(st.pid, st.process_name)
+            ver = plug.file_version if plug.file_version != "UNAVAILABLE" else plug.product_version
+            if ed_type == "DEMO" and ver != "UNAVAILABLE":
+                ver = f"{ver} (DEMO)"
+            return plat.upper(), ver
+        except Exception:
+            return "UNKNOWN", "UNAVAILABLE"
+
+    @staticmethod
+    def _default_report_dir() -> Path:
+        desk = QStandardPaths.writableLocation(QStandardPaths.DesktopLocation)
+        if desk and Path(desk).is_dir():
+            return Path(desk)
+        fallback = Path.home() / "Desktop"
+        return fallback if fallback.is_dir() else Path.cwd()
+
+    def save_compatibility_report(self, target_dir: Path | str | None = None) -> tuple[Path, Path] | None:
+        """Integrated strictly read-only compatibility diagnostics export (JSON + TXT)."""
+        from PySide6.QtWidgets import QApplication
+        from fmde_diagnostics.collector import run_diagnostics
+
+        interactive = not isinstance(target_dir, (str, Path))
+        t = lambda k, **kw: tr(self.lang, k, **kw)
+
+        if interactive:
+            chosen = QFileDialog.getExistingDirectory(
+                self,
+                t("dlg_diag_dir"),
+                str(self._default_report_dir()),
+            )
+            if not chosen:
+                return None
+            out_dir = Path(chosen)
+        else:
+            out_dir = Path(target_dir)
+
+        self.btn_save_diag.setEnabled(False)
+        self.btn_save_diag.setText(t("btn_save_diag_busy"))
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        QApplication.processEvents()
+        try:
+            telem = self.current_bundle.telemetry if self.current_bundle is not None else None
+            rep = run_diagnostics(analysis_telemetry=telem)
+            json_txt = rep.to_json_str()
+            plain_txt = rep.to_text_str()
+            out_dir.mkdir(parents=True, exist_ok=True)
+            jp = out_dir / "FMAE_Diagnostic_Report.json"
+            tp = out_dir / "FMAE_Diagnostic_Report.txt"
+            jp.write_text(json_txt, encoding="utf-8")
+            tp.write_text(plain_txt, encoding="utf-8")
+        except Exception as exc:
+            QApplication.restoreOverrideCursor()
+            self.btn_save_diag.setEnabled(True)
+            self.btn_save_diag.setText(t("btn_save_diag"))
+            if interactive:
+                QMessageBox.critical(
+                    self,
+                    t("dlg_diag_err_title"),
+                    t("dlg_diag_err_body", err=f"{type(exc).__name__}: {exc}"),
+                )
+            else:
+                raise
+            return None
+        finally:
+            if QApplication.overrideCursor() is not None:
+                QApplication.restoreOverrideCursor()
+            self.btn_save_diag.setEnabled(True)
+            self.btn_save_diag.setText(t("btn_save_diag"))
+
+        if interactive:
+            box = QMessageBox(self)
+            box.setIcon(QMessageBox.Information)
+            box.setWindowTitle(t("dlg_diag_saved_title"))
+            box.setText(t("dlg_diag_saved_body", json_path=str(jp), txt_path=str(tp)))
+            btn_open = box.addButton(t("btn_open_folder"), QMessageBox.ActionRole)
+            btn_copy = box.addButton(t("btn_copy_report"), QMessageBox.ActionRole)
+            box.addButton(t("btn_ok"), QMessageBox.AcceptRole)
+            box.exec()
+            clicked_btn = box.clickedButton()
+            if clicked_btn == btn_open:
+                import os
+
+                try:
+                    os.startfile(str(out_dir))
+                except Exception:
+                    pass
+            elif clicked_btn == btn_copy:
+                QApplication.clipboard().setText(plain_txt)
+                QMessageBox.information(self, t("dlg_diag_saved_title"), t("dlg_diag_copied"))
+        return jp, tp
 
     # =========================================================================
     # Analysis & Live PA-Only Application
@@ -874,7 +1078,82 @@ class MainWindow(QMainWindow):
         self.btn_analyze.setEnabled(True)
         self.btn_cancel.setEnabled(False)
         self.progress_bar.setValue(100)
+        self.player_model.set_evaluations(bundle.package_result.evaluations)
         self._render_bundle(bundle)
+        # Trigger non-blocking Global Potential Analysis build immediately on fresh bundle
+        self._analytics_debounce_timer.stop()
+        self._analytics_rows = None
+        self._analytics_is_new_analysis = True
+        self._dispatch_global_analytics()
+
+    def _invalidate_global_analytics(self, *, stale: bool = True) -> None:
+        self._analytics_generation += 1
+        self._analytics_debounce_timer.stop()
+        self._analytics_rows = None
+        self._analytics_is_new_analysis = True
+        self.global_analysis_tab.clear_analysis(stale=stale)
+
+    def _on_exclusions_changed(self) -> None:
+        if self.current_bundle is None:
+            return
+        self._analytics_is_new_analysis = False
+        self.global_analysis_tab.set_updating(True)
+        self._analytics_debounce_timer.start(150)
+
+    def _dispatch_global_analytics(self) -> None:
+        bundle = self.current_bundle
+        if bundle is None:
+            return
+        self._analytics_generation += 1
+        gen = self._analytics_generation
+        self.global_analysis_tab.set_updating(True)
+        if self._analytics_worker is not None and self._analytics_worker.isRunning():
+            self._analytics_stale_workers.append(self._analytics_worker)
+        worker = GlobalAnalyticsWorker(
+            generation=gen,
+            bundle=bundle if self._analytics_rows is None else None,
+            rows=self._analytics_rows,
+            excluded_uids=self.player_model.excluded_uids(),
+            parent=self,
+        )
+        worker.finished_ok.connect(self._on_global_analytics_finished)
+        worker.failed.connect(self._on_global_analytics_failed)
+        worker.finished.connect(lambda w=worker: self._cleanup_analytics_worker(w))
+        self._analytics_worker = worker
+        worker.start()
+
+    def _cleanup_analytics_worker(self, worker: GlobalAnalyticsWorker) -> None:
+        if worker in self._analytics_stale_workers:
+            self._analytics_stale_workers.remove(worker)
+
+    def _on_global_analytics_finished(self, gen: int, rows: list, summary) -> None:
+        if gen != self._analytics_generation or self.current_bundle is None:
+            return
+        self._analytics_rows = rows
+        res = self.current_bundle.package_result
+        if res.seasons_evaluated:
+            span = (
+                f"{res.seasons_evaluated[0]}–{res.seasons_evaluated[-1]} ({len(res.seasons_evaluated)})"
+                if len(res.seasons_evaluated) > 1
+                else f"{res.seasons_evaluated[0]}/{res.seasons_evaluated[0] + 1}"
+            )
+        else:
+            span = "-"
+        is_new = self._analytics_is_new_analysis
+        self._analytics_is_new_analysis = False
+        self.global_analysis_tab.set_summary(
+            summary,
+            package_code=res.plan.package.value,
+            season_span=span,
+            analysis_date=self.current_bundle.game_date,
+            is_new_analysis=is_new,
+            protective_balance=getattr(res, "protective_balance", None),
+        )
+
+    def _on_global_analytics_failed(self, gen: int, _err: str) -> None:
+        if gen != self._analytics_generation:
+            return
+        self.global_analysis_tab.set_updating(False)
 
     def _render_bundle(self, bundle: V2PreviewBundle) -> None:
         t = lambda k, **kw: tr(self.lang, k, **kw)
@@ -913,13 +1192,23 @@ class MainWindow(QMainWindow):
         self.lbl_progress_msg.setText(
             t("prog_done", gained=fmt_int(s["total_gained"], self.lang), lost=fmt_int(s["total_lost"], self.lang), net=net_str, chg=fmt_int(chg, self.lang))
         )
-        can_apply = chg > 0 and not plan.blocked_by_default and (
-            self._last_live_status is not None and self._last_live_status.status_code == "HAZIR"
+        live_ok = bool(self._last_live_status and self._last_live_status.status_code == "HAZIR")
+        write_enabled = bool(
+            live_ok
+            and self._last_live_status.profile is not None
+            and getattr(self._last_live_status.profile, "live_write_enabled", False)
         )
+        can_apply = chg > 0 and not plan.blocked_by_default and write_enabled
         self.btn_apply.setEnabled(can_apply)
-        self.lbl_apply_status.setText(t("lbl_apply_ready", chg=fmt_int(chg, self.lang), cap=plan.package_max_cap, rel=rel_lbl))
+        if live_ok and not write_enabled and self._last_live_status.profile is not None:
+            self.lbl_apply_status.setText(
+                t("lbl_apply_readonly_beta", prof=self._last_live_status.profile.name, chg=fmt_int(chg, self.lang))
+            )
+        else:
+            self.lbl_apply_status.setText(
+                t("lbl_apply_ready", chg=fmt_int(chg, self.lang), cap=plan.package_max_cap, rel=rel_lbl)
+            )
 
-        self.player_model.set_evaluations(res.evaluations)
         self._refresh_charts()
         self._populate_reports(res)
         self.btn_exp_csv.setEnabled(True)
@@ -981,21 +1270,28 @@ class MainWindow(QMainWindow):
         lost = sum(abs(e.final_delta_pa) for e in targets if e.final_delta_pa < 0)
         net = gained - lost
         ns = "+" if net > 0 else ("-" if net < 0 else "")
-        confirm = QMessageBox.question(
-            self,
-            tr(self.lang, "dlg_confirm_title"),
-            tr(
-                self.lang,
-                "dlg_confirm_body",
-                pkg=tr(self.lang, f"pkg_{bundle.package_result.plan.package.value}"),
-                chg=fmt_int(len(targets), self.lang),
-                excl=fmt_int(len(excluded), self.lang),
-                gained=fmt_int(gained, self.lang),
-                lost=fmt_int(lost, self.lang),
-                net=f"{ns}{fmt_int(abs(net), self.lang)}",
-            ),
+        body = tr(
+            self.lang,
+            "dlg_confirm_body",
+            pkg=tr(self.lang, f"pkg_{bundle.package_result.plan.package.value}"),
+            chg=fmt_int(len(targets), self.lang),
+            excl=fmt_int(len(excluded), self.lang),
+            gained=fmt_int(gained, self.lang),
+            lost=fmt_int(lost, self.lang),
+            net=f"{ns}{fmt_int(abs(net), self.lang)}",
         )
-        if confirm != QMessageBox.Yes:
+        if (
+            bundle.live_status is not None
+            and bundle.live_status.profile is not None
+            and not getattr(bundle.live_status.profile, "live_write_verified", False)
+        ):
+            body += "\n\n" + tr(
+                self.lang,
+                "dlg_confirm_backup_warn",
+                plat=bundle.live_status.profile.storefront.upper(),
+            )
+        confirm = QMessageBox.question(self, tr(self.lang, "dlg_confirm_title"), body)
+        if confirm != QMessageBox.Yes or self.current_bundle is not bundle:
             return
 
         self.btn_apply.setEnabled(False)
@@ -1024,7 +1320,8 @@ class MainWindow(QMainWindow):
         self.progress_bar.setValue(0)
         ready = bool(self._last_live_status and self._last_live_status.status_code == "HAZIR")
         self.btn_analyze.setEnabled(ready)
-        self.btn_apply.setEnabled(ready and self.current_bundle is not None)
+        self.btn_apply.setEnabled(ready and self.current_bundle is not None
+                                  and "KISMEN_BASARISIZ" not in err and "BASARISIZ:" not in err)
         self.lbl_apply_status.setText(err)
         QMessageBox.critical(self, tr(self.lang, "dlg_err_title"), err)
 
@@ -1055,12 +1352,39 @@ class MainWindow(QMainWindow):
         self._selected_detail_uid = ev.uid
         self.lbl_det_name.setText(f"{ev.name} (ID: {ev.unique_id or ev.uid})")
         yr_d = ev.youth_delta + ev.reserve_delta + ev.ambiguous_delta
+        t = lambda k, **kw: tr(self.lang, k, **kw)
+        tot_apps = ev.total_apps if ev.total_apps > 0 else ev.league_apps
+        tot_mins = ev.total_minutes if ev.total_minutes > 0 else ev.league_minutes
+        rel_pct = f"{int(round(ev.playing_time_reliability * 100))}" if ev.playing_time_reliability is not None else "-"
+        is_multi = bool(
+            self.current_bundle is not None
+            and hasattr(self.current_bundle, "package_result")
+            and hasattr(self.current_bundle.package_result, "seasons_evaluated")
+            and len(self.current_bundle.package_result.seasons_evaluated) > 1
+        )
+        sfx = "_multi" if is_multi else ""
         lines = [
             f"Age/Yaş: {ev.age or '-'}  |  Pos: {ev.pos_group.value}  |  Club: {ev.club_name or '-'}",
             f"CA: {ev.ca}  |  PA: {ev.old_pa} → {ev.new_pa}  (Net ΔPA: {ev.final_delta_pa:+d})",
+            *(
+                [
+                    t(
+                        "det_bal_line",
+                        orig=f"{(ev.pre_balance_delta_pa if ev.pre_balance_delta_pa is not None else ev.final_delta_pa - ev.protective_balance_delta):+d}",
+                        adj=f"{ev.protective_balance_delta}",
+                        final=f"{ev.final_delta_pa:+d}",
+                    )
+                ]
+                if getattr(ev, "protective_balance_delta", 0) > 0
+                else []
+            ),
             f"Pro: {ev.pro_delta:+d}  |  Sub: {ev.sub_delta:+d}  |  Youth/NonComp: {yr_d:+d}  |  Breakthrough: +{ev.breakthrough_delta}",
+            t(f"det_pro_impact{sfx}", raw=f"{ev.raw_pro_delta:+d}", adj=f"{ev.pro_delta:+d}"),
+            t(f"det_league_stats{sfx}", apps=ev.league_apps, mins=ev.league_minutes)
+            + f"  |  Rating: {fmt_float(ev.league_rating, 2, self.lang) if ev.league_rating else '-'}",
+            t(f"det_total_stats{sfx}", apps=tot_apps, mins=tot_mins)
+            + f"  |  {t(f'det_reliability{sfx}', pct=rel_pct)}",
             f"Activity: -{fmt_float(ev.base_activity_loss, 2, self.lang)}  |  Injury Relief: +{fmt_float(ev.injury_relief_amount, 2, self.lang)} ({ev.verified_injury_days}d)  |  RollSeason: {ev.roll_season_delta:+d}",
-            f"Apps: {ev.league_apps}  |  Mins: {ev.league_minutes}  |  Rating: {fmt_float(ev.league_rating, 2, self.lang) if ev.league_rating else '-'}",
             f"Reason: {translate_reason(ev.reason, self.lang)}",
         ]
         self.txt_det_info.setPlainText("\n".join(lines))
@@ -1180,3 +1504,10 @@ class MainWindow(QMainWindow):
         for r_i, row in enumerate(rows):
             for c_i, val in enumerate(row):
                 tbl.setItem(r_i, c_i, QTableWidgetItem(str(val)))
+
+    def closeEvent(self, event) -> None:
+        self._analytics_debounce_timer.stop()
+        for w in [self._analytics_worker, *self._analytics_stale_workers]:
+            if w is not None and w.isRunning():
+                w.wait(2000)
+        super().closeEvent(event)

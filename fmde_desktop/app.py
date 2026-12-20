@@ -48,7 +48,18 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog=APP_SHORT, description=APP_NAME)
     parser.add_argument("--version", action="store_true", help="Print application and algorithm version")
     parser.add_argument("--smoke-test", action="store_true", help="Verify 5-tab UI boot and exit cleanly")
+    parser.add_argument("--discover-profile", type=Path, help="Save read-only compatibility evidence to a new JSON file")
     args, qt_args = parser.parse_known_args(argv)
+    if args.discover_profile:
+        from fmde_diagnostics.collector import run_diagnostics
+
+        if args.discover_profile.suffix.lower() != ".json":
+            return 2
+        report = run_diagnostics(discover_unknown=True)
+        payload = report.to_json_str()
+        with args.discover_profile.open("x", encoding="utf-8") as out:
+            out.write(payload)
+        return 0
 
     if args.version:
         print(f"{APP_NAME} ({APP_SHORT}) v{APP_VERSION} (algoritma={V2_ALGORITHM_VERSION})", flush=True)
