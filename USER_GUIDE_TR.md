@@ -1,4 +1,4 @@
-# FM Alantor Evolution (FMAE) v1.1.0 — Türkçe Kullanım Kılavuzu
+# FM Alantor Evolution (FMAE) v1.2.0 — Evolution & Discovery (RC) — Türkçe Kullanım Kılavuzu
 
 **Performans Potansiyeli Şekillendirir**
 
@@ -40,7 +40,7 @@ Bilinmeyen sürümde isteğe bağlı keşif için oyun açıkken FMAE klasörün
 
 ## 3. Kurulum ve Başlatma
 
-1. `FMAE_v1.1.0_Windows_x64.zip` arşivini bilgisayarınızda istediğiniz bir klasöre çıkartın.
+1. `FMAE_v1.2.0_Windows_x64.zip` arşivini bilgisayarınızda istediğiniz bir klasöre çıkartın.
 2. Klasör içindeki **`FMAE.exe`** dosyasını çalıştırın.
 3. Python veya ek kurulum gerekmez.
 
@@ -68,6 +68,14 @@ Bilinmeyen sürümde isteğe bağlı keşif için oyun açıkken FMAE klasörün
 
 ---
 
+### Uygulamadan önce sonuçları inceleyin
+
+- Global Analiz’de bir grubu Oyuncular sekmesinde açın. Yaş, mevki, uyruk, lig ve yetenek filtrelerini birleştirin. Toplu istisnayı onaylamadan önce sayıyı kontrol edin. Filtreli işlemler ekran dışında kalan eşleşmeleri de kapsar. Tüm istisnaları temizleme işlemi analizin tamamını etkiler.
+- Mevcut PA oyundan okunan değerdir. Önerilen PA koruyucu dengeyi içerir. İstisna uygulanan veya yazma koşullarını karşılamayan oyuncularda efektif PA mevcut PA olarak kalır. İstisnalar algoritmayı yeniden çalıştırmaz ve Keşif üyeliklerini değiştirmez.
+- Oyuncu Keşfi oyuncuları altı kategoride gösterir. Bu kategoriler Yükselen Yetenekler, Gizli Cevherler, Geç Parlayanlar, Çıkış Adayları, Beklentinin Altında ve Gerçekleşmemiş Potansiyel olarak adlandırılır. Oyuncuya çift tıklayarak Oyuncular sekmesine geçin. Her iki sekmenin detay alanından Gelişim Analizi’ni açabilirsiniz.
+- Genel Bakış sonucu açıklar. Mekanizmalar katkıları ve yardımcı değerleri ayırır. Sezon Geçmişi erişilebilir performans satırlarını, aynı sezondaki farklı kulüpleri ayrı tutarak gösterir. Tarihsel CA/PA zaman serisi yoktur. Çok sezonlu analizde katkılar birikimlidir, performans paneli son değerlendirmeyi gösterir.
+- PA algoritması v1.1.0 ile aynı. İki bağımsız kariyerdeki elit PA dağılımları uzun vadeli enflasyonu kanıtlamaz. Sentetik puan kaydırmaları ve dağılım değişiklikleri sınandı. Gerçek bir üçüncü taraf Match Rating modu test edilmedi ve tam uyumluluk garantisi yoktur.
+
 ## 5. Güvenlik Kontrolleri
 
 FMAE, canlı yazma sırasında şu doğrulamaları otomatik yapar:
@@ -81,9 +89,9 @@ FMAE, canlı yazma sırasında şu doğrulamaları otomatik yapar:
 ## 6. Ayarlar ve Dil Seçimi
 
 **Ayarlar** sekmesinden:
-- Arayüz dilini anlık olarak **Türkçe / English** değiştirebilirsiniz.
-- `fmde_v2.0` gelişmiş parametrelerini (`ReconcileRampStep`, `Deadband`, `Potansiyel Kırılımı`, `Yedek Performansı`, `Aktiflik Kaybı`, `Sakatlık Hafifletmesi` vb.) düzenleyebilirsiniz.
-- **Varsayılanlara Dön** butonu ile onaylı v1.0.0 varsayılanlarına tek tıkla dönebilirsiniz.
+- Türkçe, İngilizce veya Basitleştirilmiş Çince seçin. Harici bir dil eklemek için JSON dosyasını FMAE.exe yanındaki `locales` klasörüne koyup uygulamayı yeniden başlatın. [Çeviri rehberi](docs/TRANSLATION_GUIDE.md).
+- `fmde_v2.2` gelişmiş parametrelerini (`ReconcileRampStep`, `Deadband`, `Potansiyel Kırılımı`, `Yedek Performansı`, `Aktiflik Kaybı`, `Sakatlık Hafifletmesi` vb.) düzenleyebilirsiniz.
+- **Varsayılanlara Dön** butonu ile onaylı fmde_v2.2 varsayılanlarına tek tıkla dönebilirsiniz.
 
 ---
 

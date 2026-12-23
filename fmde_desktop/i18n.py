@@ -1,635 +1,430 @@
-"""Bilingual Localization (Turkish & English) for FM Alantor Evolution (FMAE)."""
+"""Data-driven, extensible localization core for FM Alantor Evolution (FMAE).
+
+Built-in locales live in `fmde_desktop/locales/*.json` (bundled into PyInstaller `_MEIPASS`).
+External community locales can be dropped as pure UTF-8 JSON files into the user `locales/`
+folder next to `FMAE.exe` (or `<repo_root>/locales/` in source runs) and are detected on restart.
+
+Security & resilience invariants:
+  - External locales are strictly validated JSON data only (never Python/scripts/executables).
+  - External files can NEVER overwrite built-in languages (`tr`, `en`, ...).
+  - Fallback order: target language -> `en` -> `tr` -> key.
+  - Broken files, duplicate codes, invalid types, or mismatched placeholders are isolated with
+    clear diagnostics and never crash the application.
+"""
 from __future__ import annotations
 
+import ctypes
+import json
+import locale
+import os
+import re
+import sys
+from dataclasses import dataclass
 from datetime import date
+from pathlib import Path
+from typing import Any
 
-SUPPORTED_LANGUAGES = ("tr", "en")
+_PLACEHOLDER_RE = re.compile(r"\{([a-zA-Z0-9_]+)(?:[!:][^}]*)?\}")
+_BCP47_VALID_RE = re.compile(r"^[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|\d{3}))?$")
+_TRADITIONAL_ZH_PREFIXES = ("zh-tw", "zh-hk", "zh-mo", "zh-hant")
+_BUILTIN_ORDER = ("tr", "en")
 
-STRINGS: dict[str, dict[str, str]] = {
-    "tr": {
-        "app_title": "FM Alantor Evolution (FMAE)",
-        "slogan": "Performans Potansiyeli Şekillendirir",
-        "slogan_sub": "Performance Shapes Potential",
-        "window_title": "FM Alantor Evolution (FMAE) — v{ver}",
-        # Tabs (6)
-        "tab_overview": "Genel Bakış",
-        "tab_players": "Oyuncular",
-        "tab_reports": "Raporlar",
-        "tab_settings": "Ayarlar",
-        "tab_about": "Hakkında",
-        "tab_global_analysis": "Global Analiz",
-        # Global Potential Analysis (FMAE-010.3)
-        "ga_sub_overview": "Genel Bakış",
-        "ga_sub_potential": "Potansiyel",
-        "ga_sub_demographics": "Demografi",
-        "ga_sub_geography": "Coğrafya",
-        "ga_sub_leagues_clubs": "Ligler ve Kulüpler",
-        "ga_empty_title": "Henüz Global Analiz Verisi Yok",
-        "ga_empty_body": "Genel Bakış sekmesinden bir gelişim paketi seçip Analiz Et butonuna bastığınızda, tüm futbol dünyasının CA/PA dağılımı ve etki analizi burada görüntülenir.",
-        "ga_stale_title": "Mevcut Analiz Geçersiz Kılındı",
-        "ga_stale_body": "Oyun oturumu, tarih veya bağlantı değiştiği için önceki analiz temizlendi. Güncel sonuçlar için yeniden Analiz Et çalıştırın.",
-        "ga_banner_preview_only": "Önizleme Modu: Önerilen PA değerleri henüz oyun belleğine yazılmamıştır; istisna seçimleriniz bu istatistiklere anlık yansıtılır.",
-        "ga_ctx_pkg": "Paket:",
-        "ga_ctx_scope": "Sezon Kapsamı:",
-        "ga_ctx_date": "Analiz Tarihi:",
-        "ga_updating": "İstatistikler güncelleniyor...",
-        "ga_kpi_readable": "Okunabilen Oyuncu",
-        "ga_kpi_valid_capa": "Geçerli CA/PA",
-        "ga_kpi_eval_skip": "Değerlendirilen / Dışı",
-        "ga_kpi_prop_chg": "PA Değişimi Önerilen",
-        "ga_kpi_excluded": "İstisna İşaretli",
-        "ga_kpi_included": "Uygulamaya Dahil",
-        "ga_kpi_mean_ca": "Ortalama CA",
-        "ga_kpi_mean_pa_cur": "Mevcut Ort. PA",
-        "ga_kpi_mean_pa_prop": "Önerilen Ort. PA",
-        "ga_kpi_up_dn_unch": "Artan / Azalan / Sabit",
-        "ga_kpi_gained_lost": "Toplam Kazanım / Kayıp",
-        "ga_kpi_net_pa": "Net PA Değişimi",
-        "ga_chart_overview_chg": "Dünya Geneli Efektif PA Değişim Dağılımı",
-        "ga_chart_overview_sub": "Geçerli CA/PA verisine sahip tüm oyuncular üzerinden oranlar",
-        "ga_lbl_up": "Artan",
-        "ga_lbl_down": "Azalan",
-        "ga_lbl_unchanged": "Değişmeyen",
-        "ga_lbl_gained": "Kazanılan PA",
-        "ga_lbl_lost": "Kaybedilen PA",
-        "ga_chart_pa_dist": "Mevcut vs Önerilen PA Dağılımı (8 Aralık)",
-        "ga_chart_pa_dist_sub": "Geçerli CA/PA verisine sahip oyuncular; istisna oyuncular mevcut PA değerinde korunur.",
-        "ga_chart_elite": "Elit Potansiyel Eşikleri (Kümülatif)",
-        "ga_chart_elite_sub": "Eşikler kümülatiftir (ör. 180+ grubu 190+ ve 200 PA oyuncularını da içerir). Ayrı ölçekte gösterilir.",
-        "ga_series_cur": "Mevcut PA",
-        "ga_series_prop": "Önerilen PA",
-        "ga_elite_hdr_thr": "Eşik (Kümülatif)",
-        "ga_elite_hdr_cur": "Mevcut",
-        "ga_elite_hdr_prop": "Önerilen",
-        "ga_elite_hdr_diff": "Fark",
-        "ga_chart_age_net": "Yaş Gruplarına Göre Net PA Değişimi",
-        "ga_chart_pos_net": "Ana Pozisyon Gruplarına Göre Net PA Değişimi",
-        "ga_tbl_age_title": "Yaş Gruplarına Göre Detaylı İstatistikler",
-        "ga_tbl_pos_title": "Ana Pozisyon Gruplarına Göre Detaylı İstatistikler",
-        "ga_pos_GK": "Kaleci",
-        "ga_pos_DEF": "Defans",
-        "ga_pos_MID": "Orta Saha",
-        "ga_pos_ATT": "Hücum",
-        "ga_tbl_nat_title": "Oyuncu Uyruğuna Göre Analiz",
-        "ga_tbl_cc_title": "Kulübün Bulunduğu Ülkeye Göre Analiz",
-        "ga_geo_note": "Oyuncu uyruğu ve kulübün bulunduğu ülke birbirinden tamamen bağımsız iki analizdir.",
-        "ga_tbl_league_title": "Güncel Lig Bazlı İstatistikler",
-        "ga_tbl_club_title": "Güncel Kulüp Bazlı İstatistikler",
-        "ga_lc_note": "Not: Bu tablolar oyuncuların güncel lig ve kulüp bilgilerini yansıtır; geçmiş sezon performanslarının o lig veya kulüpte gerçekleştiği anlamına gelmez.",
-        "ga_flt_search_country": "Ülke ara...",
-        "ga_flt_search_league": "Lig ara...",
-        "ga_flt_search_club": "Kulüp ara...",
-        "ga_flt_country": "Ülke:",
-        "ga_flt_all_countries": "Tüm Ülkeler",
-        "ga_flt_min_players": "Min. Oyuncu:",
-        "ga_flt_clear": "Temizle",
-        "ga_flt_showing": "Gösterilen: {shown} / {total}",
-        "ga_meta_missing_geo": "Bu veri kaynağında ülke metadata bilgisi bulunmuyor; oyuncular Bilinmiyor altında toplanmıştır.",
-        "ga_meta_missing_league": "Bu veri kaynağında güncel lig metadata bilgisi bulunmuyor; oyuncular Bilinmiyor altında toplanmıştır.",
-        "ga_bal_title": "Kazanım Öncelikli Koruyucu Denge (fmde_v2.2)",
-        "ga_bal_not_needed": "Bu analizde kayıplar kazanımları aşmadığı (veya kazanım/kayıp sıfır olduğu) için koruyucu denge müdahalesi gerekmedi.",
-        "ga_bal_metrics": "Öncesi Kazanım: +{pre_g}  |  Öncesi Kayıp: -{pre_l}  |  Sonrası Kayıp: -{post_l}  |  Önlenen Kayıp: +{prev} PA  |  Katsayı: ×{scale}  |  Nihai Net PA: {net}",
-        "det_bal_line": "Performans değişimi: {orig} PA  |  Koruyucu denge: +{adj} PA  |  Nihai değişim: {final} PA",
-        "ga_col_group": "Grup",
-        "ga_col_players": "Oyuncu",
-        "ga_col_mean_ca": "Ort. CA",
-        "ga_col_mean_old_pa": "Mevcut PA",
-        "ga_col_mean_prop_pa": "Önerilen PA",
-        "ga_col_up": "Artan",
-        "ga_col_down": "Azalan",
-        "ga_col_gained": "Kazanım",
-        "ga_col_lost": "Kayıp",
-        "ga_col_net": "Net PA",
-        "ga_col_mean_delta": "Ort. ΔPA",
-        "ga_unknown": "Bilinmiyor",
-        # Overview sections
-        "grp_live_conn": "1. Canlı FM27 Bağlantısı",
-        "lbl_conn_status": "Bağlantı Durumu:",
-        "lbl_fm_ver": "FM Sürümü:",
-        "lbl_platform": "Platform:",
-        "lbl_game_date": "Oyun Tarihi:",
-        "lbl_players_live": "Aktif Oyuncu:",
-        "btn_refresh_conn": "Bağlantıyı Yenile",
-        "btn_save_diag": "Uyumluluk Raporu Kaydet",
-        "btn_save_diag_busy": "Rapor Oluşturuluyor...",
-        "btn_open_folder": "Klasörü Aç",
-        "btn_copy_report": "Raporu Kopyala",
-        "btn_ok": "Tamam",
-        "dlg_diag_copied": "Okunabilir teşhis raporu panoya kopyalandı.",
-        "dlg_diag_err_title": "Uyumluluk Raporu Hatası",
-        "dlg_diag_err_body": "Uyumluluk raporu oluşturulamadı veya kaydedilemedi:\n\n{err}",
-        "status_waiting": "FM27 bekleniyor... Oyun açıldığında otomatik bağlanılır.",
-        "status_no_career": "FM27 açık ancak aktif kariyer yüklü değil. Bir kariyer yükleyin.",
-        "status_unsupported": "Desteklenmeyen FM27 sürümü — canlı yazma güvenlik nedeniyle kapalı.",
-        "status_unsupported_detail": "Desteklenmeyen FM27 sürümü ({plat} • {ver}) — canlı yazma güvenlik nedeniyle kapalı.",
-        "status_ready": "Canlı bağlantı hazır",
-        "status_ready_rc": "Canlı bağlantı hazır (RC — İlk PA uygulamasından önce kariyer yedeği önerilir)",
-        "status_ready_readonly_beta": "Canlı bağlantı hazır (Salt-Okunur Beta — PA Yazma Kapalı)",
-        "status_disconnected": "FM27 bağlantısı kesildi — yeniden açıldığında otomatik bağlanılır.",
-        "status_checking": "FM27 bağlantısı kontrol ediliyor...",
-        "grp_package": "2. Gelişim Paketi ve Canlı Analiz",
-        "lbl_package": "Gelişim Paketi:",
-        "pkg_combo_tooltip": (
-            "Paket sınırı uygulama başınadır (örn. ±12 PA).\n"
-            "PA güncellemeleri otomatik gerçekleşmez; yalnızca siz 'Canlı Oyuna Uygula' butonuna bastığınızda uygulanır."
-        ),
-        "pkg_tip_suffix": "Sınır uygulama başınadır. PA güncellemeleri otomatik yapılmaz; yalnızca siz uyguladığınızda geçerli olur.",
-        "lbl_apply_readonly_beta": (
-            "Salt-Okunur Beta Modu ({prof}): Analiz tamamlandı ({chg} oyuncu). "
-            "Bu profil için canlı PA yazma kapalıdır."
-        ),
-        "dlg_diag_dir": "Uyumluluk Raporlarının Kaydedileceği Klasörü Seçin",
-        "dlg_diag_saved_title": "Uyumluluk Raporu Kaydedildi",
-        "dlg_diag_saved_body": "Gizlilik korumalı uyumluluk raporları kaydedildi:\n• {json_path}\n• {txt_path}",
-        "lbl_custom_start": "Başlangıç:",
-        "lbl_custom_end": "Bitiş:",
-        "btn_analyze": "Canlı Analizi Başlat (Salt-Okunur)",
-        "btn_cancel": "İptal Et",
-        "lbl_ready_hint": "Dinamik PA güncellemesi yapılır. CA ve 54 oyuncu özelliği değiştirilmez.",
-        "lbl_eff_cap": "Etkin Paket Sınırı:",
-        "lbl_reliability": "Veri Güvenilirliği:",
-        "lbl_scope": "Değerlendirme Kapsamı:",
-        # KPIs
-        "kpi_total": "Toplam Oyuncu",
-        "kpi_eval": "Değerlendirilen",
-        "kpi_up": "PA Artışı (↑)",
-        "kpi_down": "PA Azalışı (↓)",
-        "kpi_unch": "PA Değişmeyen",
-        "kpi_skip": "Değerlendirme Dışı",
-        "kpi_world_pa": "Dünya Ort. PA (Önce → Sonra)",
-        "kpi_net": "Net PA Değişimi",
-        "kpi_minmax": "Maks. Artış / Azalış",
-        "chk_zero_chart": "Grafikte sıfır değişimleri (0) göster",
-        "chart_title": "FMAE PA Değişim Dağılımı (Etkin Sınır: ±{cap} PA)",
-        "chart_empty": "Henüz analiz verisi yok",
-        # Apply section
-        "grp_apply": "3. PA Güncellemesini Canlı Oyuna Uygula",
-        "btn_apply": "Canlı Oyuna Uygula",
-        "lbl_apply_idle": "Önce canlı bağlantıyı doğrulayın ve bir gelişim paketi için önizleme başlatın.",
-        "lbl_apply_ready": "Uygulamaya hazır: {chg} oyuncu değişecek (Etkin Sınır: ±{cap} PA, {rel}).",
-        "lbl_apply_stale": "Bağlantı veya oyun oturumu değişti; güvenlik nedeniyle eski önizleme geçersiz kılındı. Yeniden analiz edin.",
-        "dlg_confirm_title": "Canlı PA Güncellemesini Onayla",
-        "dlg_confirm_backup_warn": (
-            "Uyarı ({plat}): Bu platformda canlı PA yazma henüz gerçek ortamda doğrulanmamıştır. "
-            "İlk PA uygulamasından önce kariyerinizin yedeğini almanız önerilir."
-        ),
-        "dlg_confirm_body": (
-            "Paket: {pkg}\n"
-            "Güncellenecek oyuncu: {chg} (hariç tutulan: {excl})\n"
-            "Kazanılan / Kaybedilen PA: +{gained} / -{lost} (Net {net})\n\n"
-            "• Potential Ability (PA) değerleri güncellenecektir.\n"
-            "• Gerçek CA ve 54 oyuncu özelliği KESİNLİKLE değiştirilmez.\n"
-            "• Uygulama öncesinde oyun kaydınızı yedeklemeniz önerilir.\n"
-            "• İşlem sonrasında FM27 içinde normal kayıt (Save) alın.\n\n"
-            "Canlı PA güncellemesini onaylıyor musunuz?"
-        ),
-        "dlg_done_title": "Canlı PA Güncellemesi Tamamlandı",
-        "dlg_done_body": "Toplam {cnt} oyuncunun PA değeri canlı oturuma güvenle uygulandı ve doğrulandı.\nCA ve oyuncu özellikleri %100 korundu.\n\nDeğişikliklerin kalıcı olması için FM27 içinde kariyerinizi kaydedin.",
-        "dlg_err_title": "İşlem Hatası",
-        # Players tab
-        "lbl_search": "Ara (İsim/ID):",
-        "lbl_club": "Kulüp:",
-        "lbl_pos": "Mevki:",
-        "lbl_status": "Durum:",
-        "btn_clear_filters": "Filtreleri Temizle",
-        "all_opt": "Tümü",
-        "st_up": "PA Artışı",
-        "st_down": "PA Azalışı",
-        "st_unch": "Değişmedi",
-        "st_skip": "Değerlendirme Dışı",
-        "st_excl": "Kullanıcı İstisnası",
-        "det_title": "Oyuncu Detayı ve Mekanizma Kırılımı",
-        "det_league_stats": "Lig: {apps} maç, {mins} dk",
-        "det_league_stats_multi": "Lig (son sezon): {apps} maç, {mins} dk",
-        "det_total_stats": "Değerlendirilen Toplam (Lig+Kupa+Kıta): {apps} maç, {mins} dk",
-        "det_total_stats_multi": "Toplam (son sezon): {apps} maç, {mins} dk",
-        "det_reliability": "Oynama Süresi Güvenilirliği: %{pct}",
-        "det_reliability_multi": "Süre Güvenilirliği (son sezon): %{pct}",
-        "det_pro_impact": "Ham Pro ΔPA: {raw}  |  Güvenilirlik Sonrası Pro ΔPA: {adj}",
-        "det_pro_impact_multi": "Ham Pro ΔPA (tüm sezonlar): {raw}  |  Güvenilirlik Sonrası Pro ΔPA (tüm sezonlar): {adj}",
-        "det_hint": "Ayrıntıları görmek için tablodan bir oyuncu seçin.",
-        "chk_exclude": "Bu oyuncuyu canlı güncelleme dışında bırak (Kullanıcı İstisnası)",
-        # Table columns
-        "col_excl": "Hariç",
-        "col_name": "Oyuncu Adı",
-        "col_uid": "Benzersiz ID",
-        "col_age": "Yaş",
-        "col_pos": "Mevki",
-        "col_club": "Kulüp",
-        "col_league": "Lig",
-        "col_season": "Sezon",
-        "col_apps": "Maç",
-        "col_mins": "Dakika",
-        "col_rat": "Ort. Puan",
-        "col_ca": "CA",
-        "col_old_pa": "Mevcut PA",
-        "col_new_pa": "Önerilen PA",
-        "col_delta": "PA Değişimi",
-        "col_status": "Durum",
-        "col_pro": "Pro",
-        "col_sub": "Yedek",
-        "col_yr": "Altyapı/Haz.",
-        "col_bt": "Kırılım",
-        "col_act": "Temel Aktiflik",
-        "col_rel": "Sak. Hafif.",
-        "col_rs": "RollSeason",
-        "col_conf": "Güvenilirlik",
-        "col_reason": "Değerlendirme Nedeni",
-        # Reports tab
-        "rep_title": "Mekanizma ve Yaş Grubu Özeti",
-        "btn_export_csv": "CSV Raporu Dışa Aktar",
-        "btn_export_json": "JSON Raporu Dışa Aktar",
-        "rep_mech_hdr": "Mekanizma",
-        "rep_val_hdr": "Toplam PA Etkisi",
-        "rep_age_hdr": "Yaş Grubu",
-        "rep_cnt_hdr": "Değerlendirilen",
-        "rep_up_dn_hdr": "Artan / Azalan",
-        "rep_net_hdr": "Net PA",
-        "rep_saved": "Rapor kaydedildi: {path}",
-        # Settings tab
-        "grp_general_set": "Genel Ayarlar",
-        "lbl_language": "Arayüz Dili:",
-        "lbl_version_info": "Sürüm Bilgisi:",
-        "version_info_val": "FM Alantor Evolution v{ver}  |  Algoritma: fmde_v2.2 (Dinamik PA)",
-        "grp_v2_params": "Gelişmiş fmde_v2.2 Parametreleri",
-        "p_ramp": "ReconcileRampStep (varsayılan 0,05):",
-        "p_sub": "Yedek Oyuncu Performans Ağırlığı (0,50 = %50):",
-        "p_bt": "Potansiyel Kırılımı Maks. Katsayı (0,20 = %20):",
-        "p_youth": "Altyapı Dinamik Taban Ağırlığı (0,30):",
-        "p_ambig_dyn": "Dinamik maç kredisi ağırlığı (%5–%40) kullan",
-        "p_ambig_min": "Dinamik Ağırlık Alt Sınırı (0,05 = %5):",
-        "p_ambig_max": "Dinamik Ağırlık Üst Sınırı (0,40 = %40):",
-        "p_ambig_step": "Dinamik Kredi Adımı (5,0 kredi = +%5):",
-        "p_ambig_fix": "Sabit Ağırlık Yedeği (dinamik kapalıysa):",
-        "p_act_max": "Yıllık Temel Aktiflik Kaybı (1,0 PA):",
-        "p_inj_rel": "Sakatlık Hafifletme Katsayısı (0,60 = %60):",
-        "p_age_18_20": "Aktiflik Yaş Katsayısı (18–20, varsayılan 0,10):",
-        "p_age_21_23": "Aktiflik Yaş Katsayısı (21–23, varsayılan 0,40):",
-        "p_age_24_30": "Aktiflik Yaş Katsayısı (24–30, varsayılan 1,00):",
-        "p_age_31_33": "Aktiflik Yaş Katsayısı (31–33, varsayılan 0,50):",
-        "p_age_34": "Aktiflik Yaş Katsayısı (34+, varsayılan 0,25):",
-        "btn_save_settings": "Ayarları Kaydet",
-        "btn_reset_defaults": "Varsayılanlara Dön",
-        "dlg_saved_title": "Ayarlar Kaydedildi",
-        "dlg_saved_body": "FMAE ayarları başarıyla kaydedildi.",
-        "dlg_invalid_cfg": "Geçersiz Konfigürasyon",
-        # About tab
-        "about_dev": "Geliştirici: Cem Alantor",
-        "about_ver": "Sürüm: v{ver}  •  Algoritma: fmde_v2.2  •  Lisans: GNU GPL v3.0",
-        "about_desc": (
-            "FM Alantor Evolution (FMAE), Football Manager 27 için tamamen ücretsiz, açık kaynaklı ve "
-            "enjeksiyonsuz çalışan bağımsız bir topluluk projesidir. Oyuncuların gerçek performanslarına, "
-            "aktiflik durumlarına ve sakatlık geçmişlerine göre Potential Ability (PA) değerlerini "
-            "dinamik biçimde günceller; gerçek CA ve 54 oyuncu özelliğine asla müdahale etmez."
-        ),
-        "about_disclaimer": (
-            "Yasal Uyarı: FM Alantor Evolution bağımsız bir topluluk projesidir; Sports Interactive veya SEGA "
-            "ile hiçbir resmi bağlantısı yoktur. Football Manager, Sports Interactive Limited / SEGA'nın tescilli markasıdır."
-        ),
-        "about_licenses_title": "Açık Kaynak Lisansları ve Atıflar (GNU GPL v3.0)",
-        "about_source_note": "Kaynak kodu paketi ve lisans metinleri (LICENSE, THIRD_PARTY_NOTICES.md, CREDITS.md) dağıtım paketiyle birlikte sunulur.",
-        # Packages
-        "pkg_1m": "1 Aylık (±1 PA)",
-        "pkg_2m": "2 Aylık (±2 PA)",
-        "pkg_3m": "3 Aylık (±3 PA)",
-        "pkg_6m": "6 Aylık (±6 PA)",
-        "pkg_half_season": "Yarım Sezon (±6 PA)",
-        "pkg_full_season": "Tam Sezon (±12 PA)",
-        "pkg_1y": "1 Yıllık (±12 PA)",
-        "pkg_2y": "2 Yıllık (±24 PA)",
-        "pkg_3y": "3 Yıllık (±36 PA)",
-        "pkg_5y": "5 Yıllık (±60 PA)",
-        "pkg_custom_range": "Özel Tarih Aralığı",
-        "pkg_all_career": "Tüm Erişilebilir Geçmiş",
-        # Reliability
-        "rel_KESIN_DEGERLENDIRME": "Kesin Değerlendirme",
-        "rel_YAKLASIK_DEGERLENDIRME": "Yaklaşık Değerlendirme",
-        "rel_YETERSIZ_VERI": "Yetersiz Veri",
-        # Progress
-        "prog_starting": "Canlı FM27 oturumu okunuyor ve analiz başlatılıyor...",
-        "prog_done": "Analiz tamamlandı: +{gained} / -{lost} (Net {net} PA, {chg} oyuncu değişti).",
-        "prog_cancelled": "Analiz iptal edildi.",
-    },
-    "en": {
-        "app_title": "FM Alantor Evolution (FMAE)",
-        "slogan": "Performance Shapes Potential",
-        "slogan_sub": "Performans Potansiyeli Şekillendirir",
-        "window_title": "FM Alantor Evolution (FMAE) — v{ver}",
-        # Tabs (6)
-        "tab_overview": "Overview",
-        "tab_players": "Players",
-        "tab_reports": "Reports",
-        "tab_settings": "Settings",
-        "tab_about": "About",
-        "tab_global_analysis": "Global Analysis",
-        # Global Potential Analysis (FMAE-010.3)
-        "ga_sub_overview": "Overview",
-        "ga_sub_potential": "Potential",
-        "ga_sub_demographics": "Demographics",
-        "ga_sub_geography": "Geography",
-        "ga_sub_leagues_clubs": "Leagues & Clubs",
-        "ga_empty_title": "No Global Analysis Data Yet",
-        "ga_empty_body": "Select a development package on the Overview tab and click Analyze to view the global football world CA/PA distribution and impact analysis here.",
-        "ga_stale_title": "Previous Analysis Invalidated",
-        "ga_stale_body": "The previous analysis was cleared because the game session, date, or connection changed. Run Analyze again for up-to-date results.",
-        "ga_banner_preview_only": "Preview Mode: Proposed PA values have not been written to game memory yet; your player exclusions are reflected live in these statistics.",
-        "ga_ctx_pkg": "Package:",
-        "ga_ctx_scope": "Season Scope:",
-        "ga_ctx_date": "Analysis Date:",
-        "ga_updating": "Updating statistics...",
-        "ga_kpi_readable": "Readable Players",
-        "ga_kpi_valid_capa": "Valid CA/PA",
-        "ga_kpi_eval_skip": "Evaluated / Skipped",
-        "ga_kpi_prop_chg": "Proposed PA Changes",
-        "ga_kpi_excluded": "Excluded by User",
-        "ga_kpi_included": "Included in Apply",
-        "ga_kpi_mean_ca": "Mean CA",
-        "ga_kpi_mean_pa_cur": "Current Mean PA",
-        "ga_kpi_mean_pa_prop": "Proposed Mean PA",
-        "ga_kpi_up_dn_unch": "Up / Down / Unchanged",
-        "ga_kpi_gained_lost": "Total Gained / Lost",
-        "ga_kpi_net_pa": "Net PA Change",
-        "ga_chart_overview_chg": "Global Effective PA Change Distribution",
-        "ga_chart_overview_sub": "Shares across all players with valid CA/PA",
-        "ga_lbl_up": "Up",
-        "ga_lbl_down": "Down",
-        "ga_lbl_unchanged": "Unchanged",
-        "ga_lbl_gained": "PA Gained",
-        "ga_lbl_lost": "PA Lost",
-        "ga_chart_pa_dist": "Current vs Proposed PA Distribution (8 Buckets)",
-        "ga_chart_pa_dist_sub": "Players with valid CA/PA; excluded players remain at their current PA.",
-        "ga_chart_elite": "Elite Potential Thresholds (Cumulative)",
-        "ga_chart_elite_sub": "Thresholds are cumulative (e.g., 180+ includes 190+ and 200 PA players). Shown on an independent scale.",
-        "ga_series_cur": "Current PA",
-        "ga_series_prop": "Proposed PA",
-        "ga_elite_hdr_thr": "Threshold (Cumulative)",
-        "ga_elite_hdr_cur": "Current",
-        "ga_elite_hdr_prop": "Proposed",
-        "ga_elite_hdr_diff": "Diff",
-        "ga_chart_age_net": "Net PA Change by Age Group",
-        "ga_chart_pos_net": "Net PA Change by Primary Position Group",
-        "ga_tbl_age_title": "Detailed Statistics by Age Group",
-        "ga_tbl_pos_title": "Detailed Statistics by Primary Position Group",
-        "ga_pos_GK": "Goalkeeper",
-        "ga_pos_DEF": "Defender",
-        "ga_pos_MID": "Midfielder",
-        "ga_pos_ATT": "Attacker",
-        "ga_tbl_nat_title": "Analysis by Player Nationality",
-        "ga_tbl_cc_title": "Analysis by Club Country",
-        "ga_geo_note": "Player nationality and club country are two completely independent analyses.",
-        "ga_tbl_league_title": "Current League Statistics",
-        "ga_tbl_club_title": "Current Club Statistics",
-        "ga_lc_note": "Note: These tables reflect each player's current league and club, not the league or club where past-season performances occurred.",
-        "ga_flt_search_country": "Search country...",
-        "ga_flt_search_league": "Search league...",
-        "ga_flt_search_club": "Search club...",
-        "ga_flt_country": "Country:",
-        "ga_flt_all_countries": "All Countries",
-        "ga_flt_min_players": "Min Players:",
-        "ga_flt_clear": "Clear",
-        "ga_flt_showing": "Showing: {shown} / {total}",
-        "ga_meta_missing_geo": "Country metadata is unavailable in this data source; players are grouped under Unknown.",
-        "ga_meta_missing_league": "Current league metadata is unavailable in this data source; players are grouped under Unknown.",
-        "ga_bal_title": "Gain-First Protective Balance (fmde_v2.2)",
-        "ga_bal_not_needed": "No protective balance intervention was needed for this analysis (losses did not exceed gains, or gains/losses were zero).",
-        "ga_bal_metrics": "Pre-Balance Gained: +{pre_g}  |  Pre-Balance Lost: -{pre_l}  |  Post-Balance Lost: -{post_l}  |  Prevented Loss: +{prev} PA  |  Factor: ×{scale}  |  Final Net PA: {net}",
-        "det_bal_line": "Performance change: {orig} PA  |  Protective balance: +{adj} PA  |  Final change: {final} PA",
-        "ga_col_group": "Group",
-        "ga_col_players": "Players",
-        "ga_col_mean_ca": "Mean CA",
-        "ga_col_mean_old_pa": "Current PA",
-        "ga_col_mean_prop_pa": "Proposed PA",
-        "ga_col_up": "Up",
-        "ga_col_down": "Down",
-        "ga_col_gained": "Gained",
-        "ga_col_lost": "Lost",
-        "ga_col_net": "Net PA",
-        "ga_col_mean_delta": "Avg ΔPA",
-        "ga_unknown": "Unknown",
-        # Overview sections
-        "grp_live_conn": "1. Live FM27 Connection",
-        "lbl_conn_status": "Connection Status:",
-        "lbl_fm_ver": "FM Version:",
-        "lbl_platform": "Platform:",
-        "lbl_game_date": "Game Date:",
-        "lbl_players_live": "Active Players:",
-        "btn_refresh_conn": "Refresh Connection",
-        "btn_save_diag": "Save Compatibility Report",
-        "btn_save_diag_busy": "Generating Report...",
-        "btn_open_folder": "Open Folder",
-        "btn_copy_report": "Copy Report",
-        "btn_ok": "OK",
-        "dlg_diag_copied": "The plain-text diagnostic report has been copied to your clipboard.",
-        "dlg_diag_err_title": "Compatibility Report Error",
-        "dlg_diag_err_body": "Could not generate or save the compatibility report:\n\n{err}",
-        "status_waiting": "Waiting for FM27... Connects automatically when the game starts.",
-        "status_no_career": "FM27 is running, but no career is loaded. Load a career to continue.",
-        "status_unsupported": "Unsupported FM27 build — live PA writing is safely disabled.",
-        "status_unsupported_detail": "Unsupported FM27 build ({plat} • {ver}) — live PA writing is safely disabled.",
-        "status_ready": "Live connection ready",
-        "status_ready_rc": "Live connection ready (RC — Career backup recommended before first PA apply)",
-        "status_ready_readonly_beta": "Live connection ready (Read-Only Beta — PA Write Disabled)",
-        "status_disconnected": "FM27 disconnected — will reconnect automatically when reopened.",
-        "status_checking": "Checking FM27 connection...",
-        "grp_package": "2. Development Package & Live Analysis",
-        "lbl_package": "Development Package:",
-        "pkg_combo_tooltip": (
-            "Package caps apply per manual run (e.g. ±12 PA).\n"
-            "PA updates do NOT run automatically — changes are only applied when you click 'Apply to Live Game'."
-        ),
-        "pkg_tip_suffix": "Cap applies per run. PA updates are never automatic — applied only when you confirm.",
-        "lbl_apply_readonly_beta": (
-            "Read-Only Beta Mode ({prof}): Analysis completed ({chg} players). "
-            "Live PA writing is disabled for this profile."
-        ),
-        "dlg_diag_dir": "Select Folder to Save Compatibility Reports",
-        "dlg_diag_saved_title": "Compatibility Report Saved",
-        "dlg_diag_saved_body": "Privacy-safe compatibility reports saved:\n• {json_path}\n• {txt_path}",
-        "lbl_custom_start": "Start:",
-        "lbl_custom_end": "End:",
-        "btn_analyze": "Start Live Analysis (Read-Only)",
-        "btn_cancel": "Cancel",
-        "lbl_ready_hint": "Updates Potential Ability (PA). Current Ability (CA) and all 54 attributes remain untouched.",
-        "lbl_eff_cap": "Effective Package Cap:",
-        "lbl_reliability": "Data Reliability:",
-        "lbl_scope": "Evaluation Scope:",
-        # KPIs
-        "kpi_total": "Total Players",
-        "kpi_eval": "Evaluated",
-        "kpi_up": "PA Increased (↑)",
-        "kpi_down": "PA Decreased (↓)",
-        "kpi_unch": "PA Unchanged",
-        "kpi_skip": "Excluded / Skipped",
-        "kpi_world_pa": "World Mean PA (Before → After)",
-        "kpi_net": "Net PA Change",
-        "kpi_minmax": "Max Gain / Drop",
-        "chk_zero_chart": "Show zero-change players (0) on chart",
-        "chart_title": "FMAE PA Change Distribution (Effective Cap: ±{cap} PA)",
-        "chart_empty": "No analysis data yet",
-        # Apply section
-        "grp_apply": "3. Apply PA Update to Live Game",
-        "btn_apply": "Apply to Live Game",
-        "lbl_apply_idle": "Verify live connection and run a package preview first.",
-        "lbl_apply_ready": "Ready to apply: {chg} players will be updated (Effective Cap: ±{cap} PA, {rel}).",
-        "lbl_apply_stale": "Connection or game session changed; previous preview was invalidated for safety. Please re-analyze.",
-        "dlg_confirm_title": "Confirm Live PA Update",
-        "dlg_confirm_backup_warn": (
-            "Notice ({plat}): Live PA writing on this platform has not yet been verified in a real environment. "
-            "We recommend backing up your career save before your first PA apply."
-        ),
-        "dlg_confirm_body": (
-            "Package: {pkg}\n"
-            "Players to update: {chg} (user excluded: {excl})\n"
-            "PA Gained / Lost: +{gained} / -{lost} (Net {net})\n\n"
-            "• Potential Ability (PA) values will be modified.\n"
-            "• Current Ability (CA) and all 54 player attributes are NEVER touched.\n"
-            "• Backing up your save before applying is strongly recommended.\n"
-            "• Save your career normally inside FM27 afterwards to persist changes.\n\n"
-            "Do you confirm applying this live PA update?"
-        ),
-        "dlg_done_title": "Live PA Update Completed",
-        "dlg_done_body": "Successfully updated and verified PA for {cnt} players in the live FM27 session.\nCA and all player attributes were 100% preserved.\n\nSave your career normally inside FM27 to persist the changes.",
-        "dlg_err_title": "Operation Error",
-        # Players tab
-        "lbl_search": "Search (Name/ID):",
-        "lbl_club": "Club:",
-        "lbl_pos": "Position:",
-        "lbl_status": "Status:",
-        "btn_clear_filters": "Clear Filters",
-        "all_opt": "All",
-        "st_up": "PA Up",
-        "st_down": "PA Down",
-        "st_unch": "Unchanged",
-        "st_skip": "Skipped",
-        "st_excl": "User Excluded",
-        "det_title": "Player Details & Mechanism Breakdown",
-        "det_league_stats": "League: {apps} apps, {mins} mins",
-        "det_league_stats_multi": "League (last season): {apps} apps, {mins} mins",
-        "det_total_stats": "Total Evaluated (League+Cup+Cont): {apps} apps, {mins} mins",
-        "det_total_stats_multi": "Total (last season): {apps} apps, {mins} mins",
-        "det_reliability": "Playing Time Reliability: {pct}%",
-        "det_reliability_multi": "Playing Time Reliability (last season): {pct}%",
-        "det_pro_impact": "Raw Pro ΔPA: {raw}  |  Reliability-Adjusted Pro ΔPA: {adj}",
-        "det_pro_impact_multi": "Raw Pro ΔPA (all seasons): {raw}  |  Reliability-Adjusted Pro ΔPA (all seasons): {adj}",
-        "det_hint": "Select a player from the table to inspect full calculation details.",
-        "chk_exclude": "Exclude this player from live update (User Exception)",
-        # Table columns
-        "col_excl": "Excl.",
-        "col_name": "Player Name",
-        "col_uid": "Unique ID",
-        "col_age": "Age",
-        "col_pos": "Pos",
-        "col_club": "Club",
-        "col_league": "League",
-        "col_season": "Season",
-        "col_apps": "Apps",
-        "col_mins": "Mins",
-        "col_rat": "Avg Rat.",
-        "col_ca": "CA",
-        "col_old_pa": "Curr. PA",
-        "col_new_pa": "New PA",
-        "col_delta": "ΔPA",
-        "col_status": "Status",
-        "col_pro": "Pro",
-        "col_sub": "Sub",
-        "col_yr": "Youth/NonComp",
-        "col_bt": "Breakthrough",
-        "col_act": "Base Activity",
-        "col_rel": "Inj. Relief",
-        "col_rs": "RollSeason",
-        "col_conf": "Reliability",
-        "col_reason": "Evaluation Reason",
-        # Reports tab
-        "rep_title": "Mechanism & Age Group Summary",
-        "btn_export_csv": "Export CSV Report",
-        "btn_export_json": "Export JSON Report",
-        "rep_mech_hdr": "Mechanism",
-        "rep_val_hdr": "Total PA Impact",
-        "rep_age_hdr": "Age Group",
-        "rep_cnt_hdr": "Evaluated",
-        "rep_up_dn_hdr": "Up / Down",
-        "rep_net_hdr": "Net PA",
-        "rep_saved": "Report exported: {path}",
-        # Settings tab
-        "grp_general_set": "General Settings",
-        "lbl_language": "Interface Language:",
-        "lbl_version_info": "Version Info:",
-        "version_info_val": "FM Alantor Evolution v{ver}  |  Algorithm: fmde_v2.2 (Dynamic PA)",
-        "grp_v2_params": "Advanced fmde_v2.2 Parameters",
-        "p_ramp": "ReconcileRampStep (default 0.05):",
-        "p_sub": "Substitute Performance Weight (0.50 = 50%):",
-        "p_bt": "Potential Breakthrough Max Bonus (0.20 = 20%):",
-        "p_youth": "Youth Dynamic Base Weight (0.30):",
-        "p_ambig_dyn": "Use dynamic match-credit weight (5%–40%)",
-        "p_ambig_min": "Dynamic Weight Min (0.05 = 5%):",
-        "p_ambig_max": "Dynamic Weight Max (0.40 = 40%):",
-        "p_ambig_step": "Dynamic Credit Step (5.0 credit = +5%):",
-        "p_ambig_fix": "Fixed Fallback Weight (when dynamic off):",
-        "p_act_max": "Annual Base Activity Loss (1.0 PA):",
-        "p_inj_rel": "Injury Relief Max Factor (0.60 = 60%):",
-        "p_age_18_20": "Activity Age Multiplier (18–20, default 0.10):",
-        "p_age_21_23": "Activity Age Multiplier (21–23, default 0.40):",
-        "p_age_24_30": "Activity Age Multiplier (24–30, default 1.00):",
-        "p_age_31_33": "Activity Age Multiplier (31–33, default 0.50):",
-        "p_age_34": "Activity Age Multiplier (34+, default 0.25):",
-        "btn_save_settings": "Save Settings",
-        "btn_reset_defaults": "Reset to Defaults",
-        "dlg_saved_title": "Settings Saved",
-        "dlg_saved_body": "FMAE settings saved successfully.",
-        "dlg_invalid_cfg": "Invalid Configuration",
-        # About tab
-        "about_dev": "Developer: Cem Alantor",
-        "about_ver": "Version: v{ver}  •  Algorithm: fmde_v2.2  •  License: GNU GPL v3.0",
-        "about_desc": (
-            "FM Alantor Evolution (FMAE) is a free, open-source, injection-free independent community tool "
-            "for Football Manager 27. It dynamically updates Potential Ability (PA) based on real match "
-            "performance, activity, and injury context — without ever touching Current Ability (CA) or player attributes."
-        ),
-        "about_disclaimer": (
-            "Disclaimer: FM Alantor Evolution is an independent community project and is not affiliated with, "
-            "endorsed by, or sponsored by Sports Interactive or SEGA. Football Manager is a registered trademark of Sports Interactive Limited / SEGA."
-        ),
-        "about_licenses_title": "Open-Source Licenses & Attributions (GNU GPL v3.0)",
-        "about_source_note": "Full corresponding source code and license files (LICENSE, THIRD_PARTY_NOTICES.md, CREDITS.md) are distributed with this package.",
-        # Packages
-        "pkg_1m": "1 Month (±1 PA)",
-        "pkg_2m": "2 Months (±2 PA)",
-        "pkg_3m": "3 Months (±3 PA)",
-        "pkg_6m": "6 Months (±6 PA)",
-        "pkg_half_season": "Half Season (±6 PA)",
-        "pkg_full_season": "Full Season (±12 PA)",
-        "pkg_1y": "1 Year (±12 PA)",
-        "pkg_2y": "2 Years (±24 PA)",
-        "pkg_3y": "3 Years (±36 PA)",
-        "pkg_5y": "5 Years (±60 PA)",
-        "pkg_custom_range": "Custom Date Range",
-        "pkg_all_career": "All Accessible History",
-        # Reliability
-        "rel_KESIN_DEGERLENDIRME": "Exact Evaluation",
-        "rel_YAKLASIK_DEGERLENDIRME": "Approximate Evaluation",
-        "rel_YETERSIZ_VERI": "Insufficient Data",
-        # Progress
-        "prog_starting": "Reading live FM27 session and running analysis...",
-        "prog_done": "Analysis complete: +{gained} / -{lost} (Net {net} PA, {chg} players changed).",
-        "prog_cancelled": "Analysis cancelled.",
-    },
-}
+_ENGINE_ERROR_KEYS: tuple[tuple[str, str], ...] = (
+    ("OTURUM_DEGISTI", "err_session_changed"),
+    ("IPTAL_EDILDI", "err_cancelled"),
+    ("ERISIM_REDDEDILDI", "err_access_denied"),
+    ("GECERSIZ_PROFIL", "err_invalid_profile"),
+    ("BAGLANTI_KESILDI", "err_disconnected"),
+)
+
+
+@dataclass(frozen=True, slots=True)
+class LocaleInfo:
+    """Metadata descriptor for one registered UI language."""
+
+    code: str
+    native_name: str
+    english_name: str
+    short_label: str
+    locale_tags: tuple[str, ...]
+    decimal_sep: str
+    thousands_sep: str
+    date_format: str
+    qt_date_format: str
+    contributors: tuple[str, ...]
+    is_builtin: bool
+    source_path: Path | None = None
+
+
+def builtin_locales_dir() -> Path:
+    """Return built-in locales directory (supports both source checkout and PyInstaller `_MEIPASS`)."""
+    meipass = getattr(sys, "_MEIPASS", None)
+    if meipass:
+        cand = Path(meipass) / "fmde_desktop" / "locales"
+        if cand.is_dir():
+            return cand
+    return Path(__file__).resolve().parent / "locales"
+
+
+def external_locales_dir() -> Path:
+    """Return external user locales directory (`locales/` next to `FMAE.exe` or repo root)."""
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).resolve().parent / "locales"
+    return Path(__file__).resolve().parent.parent / "locales"
+
+
+def normalize_language_code(code: str | None) -> str:
+    """Normalize a language tag to canonical BCP 47 casing (e.g. `zh_cn` -> `zh-CN`, `TR` -> `tr`)."""
+    if not code or not isinstance(code, str):
+        return ""
+    raw = code.strip().replace("_", "-")
+    if not raw:
+        return ""
+    parts = [p for p in raw.split("-") if p]
+    if not parts:
+        return ""
+    norm: list[str] = [parts[0].lower()]
+    for sub in parts[1:]:
+        if len(sub) == 4 and sub.isalpha():
+            norm.append(sub.capitalize())
+        elif (len(sub) == 2 and sub.isalpha()) or (len(sub) == 3 and sub.isdigit()):
+            norm.append(sub.upper())
+        else:
+            norm.append(sub.lower())
+    return "-".join(norm)
+
+
+def _extract_placeholders(text: str) -> tuple[str, ...]:
+    return tuple(sorted(_PLACEHOLDER_RE.findall(text)))
+
+
+# ---------------------------------------------------------------------------
+# Module-level Registry State (populated on import & refreshable for tests)
+# ---------------------------------------------------------------------------
+
+_LOCALES: dict[str, LocaleInfo] = {}
+STRINGS: dict[str, dict[str, str]] = {}
+_REASON_PHRASES: dict[str, tuple[tuple[str, str], ...]] = {}
+_DIAGNOSTICS: list[str] = []
+SUPPORTED_LANGUAGES: tuple[str, ...] = ("tr", "en")
+
+
+def _load_locale_file(
+    path: Path,
+    *,
+    is_builtin: bool,
+    reference_strings: dict[str, str] | None,
+) -> tuple[LocaleInfo, dict[str, str], tuple[tuple[str, str], ...]] | None:
+    if path.is_symlink() or not path.is_file() or path.suffix.lower() != ".json":
+        return None
+    try:
+        raw_text = path.read_text(encoding="utf-8")
+    except Exception as exc:
+        _DIAGNOSTICS.append(f"[{path.name}] UTF-8 read failed: {exc}")
+        return None
+
+    try:
+        doc = json.loads(raw_text)
+    except Exception as exc:
+        _DIAGNOSTICS.append(f"[{path.name}] Invalid JSON: {exc}")
+        return None
+
+    if not isinstance(doc, dict):
+        _DIAGNOSTICS.append(f"[{path.name}] Root JSON value must be an object.")
+        return None
+
+    meta = doc.get("meta")
+    strings_raw = doc.get("strings")
+    if not isinstance(meta, dict) or not isinstance(strings_raw, dict):
+        _DIAGNOSTICS.append(f"[{path.name}] Missing or invalid 'meta' / 'strings' objects.")
+        return None
+
+    code = normalize_language_code(meta.get("code"))
+    if not code or not _BCP47_VALID_RE.match(code):
+        _DIAGNOSTICS.append(f"[{path.name}] Invalid BCP 47 language code: {meta.get('code')!r}")
+        return None
+
+    native_name = meta.get("native_name")
+    if not isinstance(native_name, str) or not native_name.strip():
+        _DIAGNOSTICS.append(f"[{path.name}] Missing or invalid 'meta.native_name'.")
+        return None
+
+    if code in _LOCALES:
+        existing = _LOCALES[code]
+        if existing.is_builtin and not is_builtin:
+            _DIAGNOSTICS.append(f"[{path.name}] External locale cannot override built-in language '{code}'.")
+        else:
+            _DIAGNOSTICS.append(f"[{path.name}] Duplicate language code '{code}' ignored.")
+        return None
+
+    clean_strings: dict[str, str] = {}
+    for k, v in strings_raw.items():
+        if not isinstance(k, str) or not isinstance(v, str):
+            _DIAGNOSTICS.append(f"[{path.name}] Key {k!r} skipped: keys and values must be strings.")
+            continue
+        if reference_strings is not None and k in reference_strings:
+            ref_ph = _extract_placeholders(reference_strings[k])
+            cur_ph = _extract_placeholders(v)
+            if cur_ph != ref_ph:
+                _DIAGNOSTICS.append(
+                    f"[{path.name}] Key '{k}' placeholder mismatch (expected {list(ref_ph)}, got {list(cur_ph)}); falling back to English."
+                )
+                continue
+        clean_strings[k] = v
+
+    if not clean_strings:
+        _DIAGNOSTICS.append(f"[{path.name}] No valid translation entries found.")
+        return None
+
+    phrases_raw = doc.get("reason_phrases", [])
+    clean_phrases: list[tuple[str, str]] = []
+    if isinstance(phrases_raw, list):
+        for item in phrases_raw:
+            if (
+                isinstance(item, (list, tuple))
+                and len(item) == 2
+                and isinstance(item[0], str)
+                and isinstance(item[1], str)
+                and item[0]
+            ):
+                clean_phrases.append((item[0], item[1]))
+    elif phrases_raw is not None:
+        _DIAGNOSTICS.append(f"[{path.name}] 'reason_phrases' must be a list of [src, dst] pairs.")
+
+    tags_raw = meta.get("locale_tags", [code])
+    tags: list[str] = []
+    if isinstance(tags_raw, list):
+        for tg in tags_raw:
+            nt = normalize_language_code(tg)
+            if nt and nt not in tags:
+                tags.append(nt)
+    if code not in tags:
+        tags.insert(0, code)
+
+    contribs_raw = meta.get("contributors", [])
+    contribs = tuple(c.strip() for c in contribs_raw if isinstance(c, str) and c.strip()) if isinstance(contribs_raw, list) else ()
+
+    english_name = meta.get("english_name") if isinstance(meta.get("english_name"), str) and meta.get("english_name").strip() else native_name.strip()
+    short_label = meta.get("short_label") if isinstance(meta.get("short_label"), str) and meta.get("short_label").strip() else code.upper()
+    dec_sep = meta.get("decimal_sep") if isinstance(meta.get("decimal_sep"), str) and len(meta.get("decimal_sep")) == 1 else "."
+    th_sep = meta.get("thousands_sep") if isinstance(meta.get("thousands_sep"), str) and len(meta.get("thousands_sep")) <= 1 else ","
+    dt_fmt = meta.get("date_format") if isinstance(meta.get("date_format"), str) and meta.get("date_format").strip() else "%Y-%m-%d"
+    qt_dt_fmt = meta.get("qt_date_format") if isinstance(meta.get("qt_date_format"), str) and meta.get("qt_date_format").strip() else "yyyy-MM-dd"
+
+    info = LocaleInfo(
+        code=code,
+        native_name=native_name.strip(),
+        english_name=english_name.strip(),
+        short_label=short_label.strip(),
+        locale_tags=tuple(tags),
+        decimal_sep=dec_sep,
+        thousands_sep=th_sep,
+        date_format=dt_fmt,
+        qt_date_format=qt_dt_fmt,
+        contributors=contribs,
+        is_builtin=is_builtin,
+        source_path=path,
+    )
+    return info, clean_strings, tuple(clean_phrases)
+
+
+def reload_locales(
+    *,
+    builtin_dir: Path | None = None,
+    external_dir: Path | None = None,
+) -> tuple[LocaleInfo, ...]:
+    """Load built-in JSON locales first, then validated external community JSON locales."""
+    global SUPPORTED_LANGUAGES
+    _LOCALES.clear()
+    STRINGS.clear()
+    _REASON_PHRASES.clear()
+    _DIAGNOSTICS.clear()
+
+    b_dir = builtin_dir if builtin_dir is not None else builtin_locales_dir()
+    e_dir = external_dir if external_dir is not None else external_locales_dir()
+
+    # 1. Load built-in locales (load `en.json` and `tr.json` first so `en` serves as placeholder reference)
+    if b_dir.is_dir():
+        b_files = sorted(b_dir.glob("*.json"), key=lambda p: (0 if p.stem == "en" else (1 if p.stem == "tr" else 2), p.name.lower()))
+        for fp in b_files:
+            ref = STRINGS.get("en")
+            loaded = _load_locale_file(fp, is_builtin=True, reference_strings=ref if fp.stem != "en" else None)
+            if loaded is not None:
+                info, strs, phrases = loaded
+                _LOCALES[info.code] = info
+                STRINGS[info.code] = strs
+                _REASON_PHRASES[info.code] = phrases
+
+    # 2. Load external user JSON locales (strictly separate from built-ins)
+    if e_dir.is_dir():
+        try:
+            same_dir = e_dir.resolve() == b_dir.resolve()
+        except OSError:
+            same_dir = False
+        if not same_dir:
+            ref = STRINGS.get("en")
+            for fp in sorted(e_dir.glob("*.json"), key=lambda p: p.name.lower()):
+                loaded = _load_locale_file(fp, is_builtin=False, reference_strings=ref)
+                if loaded is not None:
+                    info, strs, phrases = loaded
+                    _LOCALES[info.code] = info
+                    STRINGS[info.code] = strs
+                    _REASON_PHRASES[info.code] = phrases
+
+    ordered = get_available_languages()
+    SUPPORTED_LANGUAGES = tuple(info.code for info in ordered)
+    return ordered
+
+
+def get_available_languages() -> tuple[LocaleInfo, ...]:
+    """Return all registered languages: built-ins in canonical order, then external sorted by code."""
+    builtins: list[LocaleInfo] = []
+    for c in _BUILTIN_ORDER:
+        if c in _LOCALES and _LOCALES[c].is_builtin:
+            builtins.append(_LOCALES[c])
+    other_builtins = sorted(
+        (info for c, info in _LOCALES.items() if info.is_builtin and c not in _BUILTIN_ORDER),
+        key=lambda i: i.code.lower(),
+    )
+    externals = sorted(
+        (info for info in _LOCALES.values() if not info.is_builtin),
+        key=lambda i: i.code.lower(),
+    )
+    return tuple(builtins + other_builtins + externals)
+
+
+def get_locale_diagnostics() -> tuple[str, ...]:
+    """Return non-fatal validation warnings captured while loading locale JSON files."""
+    return tuple(_DIAGNOSTICS)
+
+
+def resolve_language_code(code: str | None) -> str | None:
+    """Resolve a raw or legacy language code to a registered BCP 47 code (or `None`).
+
+    Respects Traditional vs Simplified Chinese boundaries: `zh-TW`/`zh-HK`/`zh-MO`/`zh-Hant`
+    will NEVER automatically map to `zh-CN`.
+    """
+    norm = normalize_language_code(code)
+    if not norm:
+        return None
+    if norm in _LOCALES:
+        return norm
+
+    low = norm.lower()
+    # Exact match against any locale's declared locale_tags
+    for info in _LOCALES.values():
+        if any(tg.lower() == low for tg in info.locale_tags):
+            return info.code
+
+    # Never map Traditional Chinese tags to Simplified Chinese
+    if low.startswith(_TRADITIONAL_ZH_PREFIXES):
+        return None
+
+    # Primary-subtag fallback (e.g. `tr-TR` -> `tr`, `en-GB` -> `en`, `de-AT` -> `de`)
+    primary = low.split("-")[0]
+    if primary in _LOCALES:
+        return primary
+    # Legacy bare `zh` or `zh-Hans*` maps to `zh-CN` ONLY if `zh-CN` is registered
+    if (low == "zh" or low.startswith("zh-hans")) and "zh-CN" in _LOCALES:
+        return "zh-CN"
+    return None
+
+
+def get_locale_info(lang: str | None) -> LocaleInfo:
+    code = resolve_language_code(lang) or ("en" if "en" in _LOCALES else next(iter(_LOCALES)))
+    return _LOCALES[code]
+
+
+def _get_windows_ui_locale_name() -> str:
+    if os.name != "nt":
+        return ""
+    try:
+        buf = ctypes.create_unicode_buffer(85)
+        n = ctypes.windll.kernel32.GetUserDefaultLocaleName(buf, len(buf))
+        if n > 0 and buf.value:
+            return buf.value
+    except Exception:
+        pass
+    try:
+        lang_id = ctypes.windll.kernel32.GetUserDefaultUILanguage()
+        primary = lang_id & 0x3FF
+        sub = (lang_id >> 10) & 0x3F
+        if primary == 0x1F:
+            return "tr-TR"
+        if primary == 0x04:
+            # SUBLANG_CHINESE_SIMPLIFIED = 0x02, SUBLANG_CHINESE_SINGAPORE = 0x04
+            if sub in (0x02, 0x04):
+                return "zh-CN"
+            return "zh-TW"
+    except Exception:
+        pass
+    return ""
+
+
+def detect_system_language() -> str:
+    """Detect best matching registered language from OS locale (exact match first; fallback `en`)."""
+    candidates: list[str] = []
+    win_loc = _get_windows_ui_locale_name()
+    if win_loc:
+        candidates.append(win_loc)
+    try:
+        py_loc = locale.getlocale()[0] or ""
+        if py_loc:
+            candidates.append(py_loc)
+    except Exception:
+        pass
+
+    for raw in candidates:
+        resolved = resolve_language_code(raw)
+        if resolved is not None:
+            return resolved
+        low = raw.lower()
+        if "turkish" in low and "tr" in _LOCALES:
+            return "tr"
+    return "en" if "en" in _LOCALES else ("tr" if "tr" in _LOCALES else next(iter(_LOCALES), "en"))
+
+
+def _safe_format(template: str, kwargs: dict[str, Any]) -> str | None:
+    try:
+        return template.format(**kwargs)
+    except (KeyError, ValueError, IndexError):
+        return None
 
 
 def tr(lang: str, key: str, **kwargs) -> str:
-    table = STRINGS.get(lang, STRINGS["tr"])
-    text = table.get(key, STRINGS["tr"].get(key, key))
-    return text.format(**kwargs) if kwargs else text
+    """Translate `key` with fallback order: target language -> `en` -> `tr` -> `key`."""
+    resolved = resolve_language_code(lang)
+    chain: list[str] = []
+    for c in (resolved, "en", "tr"):
+        if c and c in STRINGS and c not in chain:
+            chain.append(c)
+
+    if not kwargs:
+        for c in chain:
+            val = STRINGS[c].get(key)
+            if val is not None:
+                return val
+        return key
+
+    for c in chain:
+        val = STRINGS[c].get(key)
+        if val is not None:
+            formatted = _safe_format(val, kwargs)
+            if formatted is not None:
+                return formatted
+    return key
 
 
 def fmt_int(val: int, lang: str = "tr") -> str:
+    info = get_locale_info(lang)
     s = f"{val:,}"
-    return s.replace(",", ".") if lang == "tr" else s
+    return s.replace(",", info.thousands_sep) if info.thousands_sep != "," else s
 
 
 def fmt_float(val: float, decimals: int = 2, lang: str = "tr") -> str:
+    info = get_locale_info(lang)
     s = f"{val:.{decimals}f}"
-    return s.replace(".", ",") if lang == "tr" else s
+    return s.replace(".", info.decimal_sep) if info.decimal_sep != "." else s
 
 
 def fmt_date(d: date | str | None, lang: str = "tr") -> str:
@@ -640,48 +435,69 @@ def fmt_date(d: date | str | None, lang: str = "tr") -> str:
             d = date.fromisoformat(d[:10])
         except ValueError:
             return d
-    return d.strftime("%d.%m.%Y") if lang == "tr" else d.strftime("%Y-%m-%d")
+    return d.strftime(get_locale_info(lang).date_format)
+
+
+def qt_date_format(lang: str = "tr") -> str:
+    return get_locale_info(lang).qt_date_format
 
 
 def translate_reason(reason: str, lang: str) -> str:
-    """Translate core Turkish engine reason strings cleanly into English when `lang == 'en'`."""
-    if lang != "en" or not reason:
+    """Translate core Turkish engine reason strings using the active locale's `reason_phrases`."""
+    if not reason:
         return reason
-    replacements = [
-        ("beklentinin üstünde", "above expectation"),
-        ("beklentinin altında", "below expectation"),
-        ("fark ", "diff "),
-        ("sanal net ", "virtual net "),
-        ("genç iki yönlü PA artışı (≤24 yaş):", "young two-way PA gain (≤24):"),
-        ("genç iki yönlü PA düşüşü (≤24 yaş):", "young two-way PA drop (≤24):"),
-        ("tavanında iyi oynuyor", "outperforming at PA ceiling"),
-        ("potansiyel kırılımı", "potential breakthrough"),
-        ("alternatif yedek performansı", "substitute performance"),
-        ("ayrıştırılamayan altyapı/hazırlık", "non-competitive youth/friendly"),
-        ("resmi altyapı", "official youth"),
-        ("resmi rezerv", "official reserve"),
-        ("düşük aktiflik kaybı", "low-activity decay"),
-        ("kulüpsüzlük aktiflik kaybı", "free-agent activity decay"),
-        ("sakatlık hafifletmesi", "injury relief"),
-        ("dönem ölçeği", "period scale"),
-        ("üst üste", "consecutive"),
-        ("kötü sezon", "bad seasons"),
-        ("PA değişmedi", "PA unchanged"),
-        ("sezon kronolojik", "seasons chronological"),
-        ("tamamlanmış sezon lig istatistiği bulunamadı", "no completed-season league stats"),
-        ("yetersiz maç/dakika", "insufficient apps/minutes"),
-        ("eksik veya geçersiz lig puanı", "missing or invalid league rating"),
-        ("çoğunlukla yedek", "mostly substitute"),
-        ("doğrulanmış maç fırsatı / kulüpsüzlük süresi kanıtı yok", "no verified match-opportunity evidence"),
-        ("yaş altı aktiflik muafiyeti", "under-age activity exemption"),
-        ("yeterli toplam dakika", "sufficient total minutes"),
-        ("ağırlık", "weight"),
-        ("temel", "base"),
-        ("ham", "raw"),
-        ("yaş×", "age×"),
-        ("dk=", "min="),
-    ]
+    resolved = resolve_language_code(lang) or "en"
+    if resolved == "tr":
+        return reason
+    phrases = _REASON_PHRASES.get(resolved) or _REASON_PHRASES.get("en", ())
     out = reason
-    for src, dst in replacements:
+    for src, dst in phrases:
         out = out.replace(src, dst)
     return out
+
+
+def translate_engine_error(message: str, lang: str) -> str:
+    """Safely localize known engine error codes at UI layer while preserving original diagnostics."""
+    if not message:
+        return message
+    resolved = resolve_language_code(lang) or "en"
+    if resolved == "tr":
+        return message
+    for code, i18n_key in _ENGINE_ERROR_KEYS:
+        if code in message:
+            localized = tr(resolved, i18n_key)
+            return f"{localized} ({message})"
+    return message
+
+
+def validate_locale_coverage(code: str, reference_code: str = "en") -> dict[str, Any]:
+    """Validate translation coverage and placeholder parity of `code` against `reference_code`."""
+    ref = STRINGS.get(reference_code, {})
+    target = STRINGS.get(code, {})
+    ref_keys = set(ref)
+    tgt_keys = set(target)
+    missing = sorted(ref_keys - tgt_keys)
+    extra = sorted(tgt_keys - ref_keys)
+    ph_mismatches: list[tuple[str, tuple[str, ...], tuple[str, ...]]] = []
+    for k in sorted(ref_keys & tgt_keys):
+        rph = _extract_placeholders(ref[k])
+        tph = _extract_placeholders(target[k])
+        if rph != tph:
+            ph_mismatches.append((k, rph, tph))
+    total = len(ref_keys)
+    translated = len(ref_keys & tgt_keys)
+    pct = round((translated / total) * 100.0, 2) if total > 0 else 100.0
+    return {
+        "code": code,
+        "reference": reference_code,
+        "total_reference": total,
+        "translated": translated,
+        "missing_keys": missing,
+        "extra_keys": extra,
+        "placeholder_mismatches": ph_mismatches,
+        "coverage_pct": pct,
+    }
+
+
+# Initialize registry immediately on module import
+reload_locales()

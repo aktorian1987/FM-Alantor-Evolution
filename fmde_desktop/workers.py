@@ -134,13 +134,19 @@ class FMAELiveApplyWorker(QThread):
 
 
 class GlobalAnalyticsWorker(QThread):
-    """Non-blocking background worker for FMAE-010 Global Potential Analysis aggregation.
+    """Non-blocking background worker for FMAE-010 Global Potential Analysis & FMAE-016 Player Discovery.
 
-    Uses a monotonic `generation` token so stale worker completions never overwrite newer states.
+    Uses monotonic `generation` / `analysis_generation` tokens so stale worker completions never
+    overwrite newer states. Player Discovery is computed ONLY when `compute_discovery=True`
+    (once per analysis generation, never on exclusion-only refreshes).
     """
 
     finished_ok = Signal(int, object, object)  # (generation, list[AnalyticsPlayerRow], GlobalAnalysisSummary)
     failed = Signal(int, str)
+    discovery_ready = Signal(int, object)  # (analysis_generation, DiscoverySummary)
+    discovery_failed = Signal(int, str)
+    insights_ready = Signal(int, object)
+    insights_failed = Signal(int)
 
     def __init__(
         self,
@@ -149,6 +155,9 @@ class GlobalAnalyticsWorker(QThread):
         bundle: V2PreviewBundle | None = None,
         rows: list | None = None,
         excluded_uids: set[int] | frozenset[int] | None = None,
+        analysis_generation: int = 0,
+        compute_discovery: bool = False,
+        prepare_insights: bool = False,
         parent=None,
     ) -> None:
         super().__init__(parent)
@@ -156,6 +165,9 @@ class GlobalAnalyticsWorker(QThread):
         self._bundle = bundle
         self._rows = rows
         self._excluded = frozenset(excluded_uids) if excluded_uids else frozenset()
+        self._analysis_generation = analysis_generation
+        self._compute_discovery = bool(compute_discovery)
+        self._prepare_insights = prepare_insights
 
     def run(self) -> None:
         try:
@@ -169,4 +181,34 @@ class GlobalAnalyticsWorker(QThread):
             summary = compute_global_analysis(rows, excluded_uids=self._excluded)
             self.finished_ok.emit(self._generation, rows, summary)
         except Exception as exc:
-            self.failed.emit(self._generation, f"{type(exc).__name__}: {exc}")
+            err = f"{type(exc).__name__}: {exc}"
+            self.failed.emit(self._generation, err)
+            if self._compute_discovery:
+                self.discovery_failed.emit(self._analysis_generation, err)
+            if self._prepare_insights:
+                self.insights_failed.emit(self._analysis_generation)
+            return
+
+        disc = None
+        if self._compute_discovery and self._bundle is not None:
+            try:
+                from fmde.analytics import compute_player_discovery_from_bundle
+
+                disc = compute_player_discovery_from_bundle(self._bundle, rows)
+                self.discovery_ready.emit(self._analysis_generation, disc)
+            except Exception as exc:
+                self.discovery_failed.emit(self._analysis_generation, f"{type(exc).__name__}: {exc}")
+
+        if self._prepare_insights and not self.isInterruptionRequested():
+            from fmde.analytics import prepare_player_insights
+
+            gen = self._analysis_generation
+            try:
+                index = prepare_player_insights(
+                    self._bundle, analysis_generation=gen,
+                    discovery=(gen, disc) if disc is not None else None,
+                )
+            except Exception:
+                self.insights_failed.emit(gen)
+            else:
+                self.insights_ready.emit(gen, index)

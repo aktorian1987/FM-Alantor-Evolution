@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.2.0 — Evolution & Discovery (release candidate)
+
+- Filter players by multiple criteria, drill down from Global Analysis and confirm bulk exclusions. Compare current, proposed and effective PA.
+- Explore six Player Discovery categories. Review individual contributions, protective balance and available season performance in Evolution Insights.
+- Use Simplified Chinese alongside English and Turkish, or add an external JSON locale. Thanks to WhiskyC88525 for the original Simplified Chinese contribution.
+- The PA-only algorithm remains `fmde_v2.2` from v1.1.0. The elite PA and synthetic rating audits are documented separately. Historical CA/PA series remain unavailable.
+
 ## v1.1.0 — Global Analysis, Multi-Platform Support & `fmde_v2.2` Algorithm
 
 ### Algorithm (`fmde_v2.2` — Frozen)

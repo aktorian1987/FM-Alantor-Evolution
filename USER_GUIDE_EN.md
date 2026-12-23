@@ -1,4 +1,4 @@
-# FM Alantor Evolution (FMAE) v1.1.0 — English User Guide
+# FM Alantor Evolution (FMAE) v1.2.0 — Evolution & Discovery (RC) — English User Guide
 
 **Performance Shapes Potential**
 
@@ -40,7 +40,7 @@ For optional discovery on an unknown build, run `.\FMAE.exe --discover-profile c
 
 ## 3. Installation & Launch
 
-1. Extract `FMAE_v1.1.0_Windows_x64.zip` to any folder on your Windows PC.
+1. Extract `FMAE_v1.2.0_Windows_x64.zip` to any folder on your Windows PC.
 2. Run **`FMAE.exe`**.
 3. No Python installation or external runtime is required.
 
@@ -68,6 +68,14 @@ For optional discovery on an unknown build, run `.\FMAE.exe --discover-profile c
 
 ---
 
+### Review changes before applying
+
+- In Global Analysis, open a group in Players. Combine age, position, nationality, league and ability filters. Check the count in Bulk Exclusions before confirming. Filtered actions cover all matches, including rows off screen. Clearing all exclusions affects the entire analysis.
+- Current PA is the value read from FM27. Proposed PA includes protective balance. Effective PA stays at current PA for excluded or ineligible players. Exclusions do not rerun the algorithm or change Discovery membership.
+- Player Discovery groups players into Rising Talents, Hidden Gems, Late Bloomers, Breakthrough Candidates, Underperformers and Unfulfilled Potential. Double-click a player to open Players.
+- Open Evolution Insights from either player detail panel. Overview explains the result. Mechanisms separates contributions from supporting values. Season History shows available performance records, including separate clubs in one season. There is no historical CA/PA series. In multi-season previews, contributions are cumulative and the performance panel covers the latest evaluation.
+- The PA algorithm is unchanged from v1.1.0. Two independent elite PA snapshots cannot establish long-term inflation. Synthetic rating shifts and changes in spread were tested. No actual third-party Match Rating mod was tested or certified.
+
 ## 5. Safety Checks
 
 During live writing, FMAE automatically enforces:
@@ -81,9 +89,9 @@ During live writing, FMAE automatically enforces:
 ## 6. Settings & Language
 
 In the **Settings** tab, you can:
-- Switch instantly between **Türkçe** and **English**.
-- Customize `fmde_v2.0` parameters (`ReconcileRampStep`, `Deadband`, `Potential Breakthrough`, `Substitute Performance`, `Annual Activity Loss`, `Injury Relief`, etc.).
-- Click **Reset to Defaults** at any time to restore the calibrated v1.0.0 defaults.
+- Switch between Turkish, English and Simplified Chinese. To add a language, place its JSON file in the `locales` folder beside FMAE.exe and restart. See the [translation guide](docs/TRANSLATION_GUIDE.md).
+- Customize `fmde_v2.2` parameters (`ReconcileRampStep`, `Deadband`, `Potential Breakthrough`, `Substitute Performance`, `Annual Activity Loss`, `Injury Relief`, etc.).
+- Click **Reset to Defaults** at any time to restore the calibrated fmde_v2.2 defaults.
 
 ---
 

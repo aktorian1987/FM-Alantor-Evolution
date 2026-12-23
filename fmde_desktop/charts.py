@@ -1,11 +1,21 @@
 """Lightweight native QPainter bar chart widget for real FMDE analysis data."""
 from __future__ import annotations
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QPainter, QPen
-from PySide6.QtWidgets import QWidget
+from PySide6.QtWidgets import QToolTip, QWidget
 
 from fmde_desktop.i18n import fmt_float, fmt_int
+
+_CHART_FONT_FAMILIES = ["Segoe UI", "Inter", "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC"]
+
+
+def _ui_font(point_size: int, weight: int = QFont.Normal) -> QFont:
+    f = QFont()
+    f.setFamilies(_CHART_FONT_FAMILIES)
+    f.setPointSize(point_size)
+    f.setWeight(weight)
+    return f
 
 
 class BarChartWidget(QWidget):
@@ -29,14 +39,14 @@ class BarChartWidget(QWidget):
         rect = self.rect()
 
         # Title
-        title_font = QFont("Segoe UI", 10, QFont.Bold)
+        title_font = _ui_font(10, QFont.Bold)
         painter.setFont(title_font)
         painter.setPen(QColor("#EF3340"))
         painter.drawText(rect.adjusted(10, 6, -10, 0), Qt.AlignLeft | Qt.AlignTop, self._title)
 
         if not self._items:
             painter.setPen(QColor("#94949E"))
-            painter.setFont(QFont("Segoe UI", 9))
+            painter.setFont(_ui_font(9))
             painter.drawText(rect, Qt.AlignCenter, getattr(self, "_empty_text", "Henüz analiz verisi yok"))
             return
 
@@ -54,8 +64,8 @@ class BarChartWidget(QWidget):
         painter.setPen(QPen(QColor("#333338"), 1))
         painter.drawLine(left, int(base_y), left + plot_w, int(base_y))
 
-        val_font = QFont("Segoe UI", 8, QFont.Bold)
-        lbl_font = QFont("Segoe UI", 8)
+        val_font = _ui_font(8, QFont.Bold)
+        lbl_font = _ui_font(8)
 
         for idx, (label, val, color_hex) in enumerate(self._items):
             cx = left + slot_w * (idx + 0.5)
@@ -104,6 +114,8 @@ class GroupedBarChartWidget(QWidget):
       - Series B (Proposed PA): FMAE red (#EF3340)
     """
 
+    barClicked = Signal(int, int)  # (category_index, series_index: 0=A, 1=B)
+
     def __init__(
         self,
         title: str = "",
@@ -123,7 +135,49 @@ class GroupedBarChartWidget(QWidget):
         self._lang = "tr"
         self._empty_text = "Henüz analiz verisi yok"
         self._items: list[tuple[str, float, float]] = []  # (category, val_a, val_b)
+        self._click_enabled = False
+        self._click_hint = ""
+        self._bar_rects: list[tuple[QRectF, int, int, str, str, float]] = []
         self.setMinimumHeight(230)
+
+    def set_clickable(self, enabled: bool, *, hint: str = "") -> None:
+        self._click_enabled = bool(enabled)
+        if hint:
+            self._click_hint = hint
+        self.setMouseTracking(self._click_enabled)
+        if not self._click_enabled:
+            self.unsetCursor()
+
+    def _hit_test(self, pos) -> tuple[int, int, str, str, float] | None:
+        if not self._click_enabled:
+            return None
+        for r, ci, si, cat, slbl, val in self._bar_rects:
+            if r.contains(pos):
+                return ci, si, cat, slbl, val
+        return None
+
+    def mouseMoveEvent(self, event) -> None:
+        hit = self._hit_test(event.position())
+        if hit is not None:
+            _ci, _si, cat, slbl, val = hit
+            self.setCursor(Qt.PointingHandCursor)
+            tip = f"{cat} — {slbl}: {_fmt_chart_num(val, self._lang)}"
+            if self._click_hint:
+                tip = f"{tip}\n{self._click_hint}"
+            QToolTip.showText(event.globalPosition().toPoint(), tip, self)
+        else:
+            self.unsetCursor()
+            QToolTip.hideText()
+        super().mouseMoveEvent(event)
+
+    def mousePressEvent(self, event) -> None:
+        if event.button() == Qt.LeftButton:
+            hit = self._hit_test(event.position())
+            if hit is not None:
+                self.barClicked.emit(hit[0], hit[1])
+                event.accept()
+                return
+        super().mousePressEvent(event)
 
     def set_data(
         self,
@@ -162,12 +216,12 @@ class GroupedBarChartWidget(QWidget):
         painter.drawRoundedRect(rect.adjusted(0, 0, -1, -1), 6, 6)
 
         # Title
-        painter.setFont(QFont("Segoe UI", 10, QFont.Bold))
+        painter.setFont(_ui_font(10, QFont.Bold))
         painter.setPen(QColor("#EF3340"))
         painter.drawText(rect.adjusted(12, 8, -12, 0), Qt.AlignLeft | Qt.AlignTop, self._title)
 
         # Legend (top-right)
-        leg_font = QFont("Segoe UI", 8, QFont.Bold)
+        leg_font = _ui_font(8, QFont.Bold)
         painter.setFont(leg_font)
         fm = painter.fontMetrics()
         w_b = fm.horizontalAdvance(self._series_b_label)
@@ -182,13 +236,13 @@ class GroupedBarChartWidget(QWidget):
         painter.fillRect(rx_a - w_a - 14, ly + 1, 10, 10, QColor(self._color_a))
 
         if self._subtitle:
-            painter.setFont(QFont("Segoe UI", 8))
+            painter.setFont(_ui_font(8))
             painter.setPen(QColor("#94949E"))
             painter.drawText(rect.adjusted(12, 26, -12, 0), Qt.AlignLeft | Qt.AlignTop, self._subtitle)
 
         if not self._items:
             painter.setPen(QColor("#94949E"))
-            painter.setFont(QFont("Segoe UI", 9))
+            painter.setFont(_ui_font(9))
             painter.drawText(rect, Qt.AlignCenter, self._empty_text)
             return
 
@@ -217,8 +271,9 @@ class GroupedBarChartWidget(QWidget):
         pair_gap = max(4.0, min(10.0, slot_w * 0.08))
         bar_w = max(8.0, min(32.0, (slot_w * 0.72 - pair_gap) / 2.0))
 
-        val_font = QFont("Segoe UI", 7 if slot_w < 70 else 8, QFont.Bold)
-        lbl_font = QFont("Segoe UI", 8)
+        val_font = _ui_font(7 if slot_w < 70 else 8, QFont.Bold)
+        lbl_font = _ui_font(8)
+        self._bar_rects = []
 
         for idx, (label, va, vb) in enumerate(self._items):
             cx = left + slot_w * (idx + 0.5)
@@ -234,6 +289,16 @@ class GroupedBarChartWidget(QWidget):
                 painter.fillRect(int(xa), int(ya), int(bar_w), max(2, int(ha)), QColor(self._color_a))
             if vb > 0:
                 painter.fillRect(int(xb), int(yb), int(bar_w), max(2, int(hb)), QColor(self._color_b))
+
+            # Record generous clickable hit rects (covers bar + value label down to baseline)
+            self._bar_rects.append((
+                QRectF(xa - 2, min(ya - 16, base_y - 24), bar_w + 4, max(24.0, base_y - (ya - 16))),
+                idx, 0, label, self._series_a_label, va,
+            ))
+            self._bar_rects.append((
+                QRectF(xb - 2, min(yb - 16, base_y - 24), bar_w + 4, max(24.0, base_y - (yb - 16))),
+                idx, 1, label, self._series_b_label, vb,
+            ))
 
             # Value labels above each bar
             painter.setFont(val_font)
@@ -259,13 +324,58 @@ class GroupedBarChartWidget(QWidget):
 class NetDeltaBarChartWidget(QWidget):
     """Bidirectional zero-baseline bar chart for positive (green) & negative (red) net PA changes."""
 
+    barClicked = Signal(int)  # category_index
+
     def __init__(self, title: str = "", parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self._title = title
         self._lang = "tr"
         self._empty_text = "Henüz analiz verisi yok"
         self._items: list[tuple[str, float]] = []  # (label, signed_value)
+        self._click_enabled = False
+        self._click_hint = ""
+        self._slot_rects: list[tuple[QRectF, int, str, float]] = []
         self.setMinimumHeight(210)
+
+    def set_clickable(self, enabled: bool, *, hint: str = "") -> None:
+        self._click_enabled = bool(enabled)
+        if hint:
+            self._click_hint = hint
+        self.setMouseTracking(self._click_enabled)
+        if not self._click_enabled:
+            self.unsetCursor()
+
+    def _hit_test(self, pos) -> tuple[int, str, float] | None:
+        if not self._click_enabled:
+            return None
+        for r, ci, lbl, val in self._slot_rects:
+            if r.contains(pos):
+                return ci, lbl, val
+        return None
+
+    def mouseMoveEvent(self, event) -> None:
+        hit = self._hit_test(event.position())
+        if hit is not None:
+            _ci, lbl, val = hit
+            self.setCursor(Qt.PointingHandCursor)
+            sign = "+" if val > 0 else ("-" if val < 0 else "")
+            tip = f"{lbl}: {sign}{_fmt_chart_num(abs(val), self._lang)} Net PA"
+            if self._click_hint:
+                tip = f"{tip}\n{self._click_hint}"
+            QToolTip.showText(event.globalPosition().toPoint(), tip, self)
+        else:
+            self.unsetCursor()
+            QToolTip.hideText()
+        super().mouseMoveEvent(event)
+
+    def mousePressEvent(self, event) -> None:
+        if event.button() == Qt.LeftButton:
+            hit = self._hit_test(event.position())
+            if hit is not None:
+                self.barClicked.emit(hit[0])
+                event.accept()
+                return
+        super().mousePressEvent(event)
 
     def set_data(
         self,
@@ -293,13 +403,13 @@ class NetDeltaBarChartWidget(QWidget):
         painter.setPen(QPen(QColor("#333338"), 1))
         painter.drawRoundedRect(rect.adjusted(0, 0, -1, -1), 6, 6)
 
-        painter.setFont(QFont("Segoe UI", 10, QFont.Bold))
+        painter.setFont(_ui_font(10, QFont.Bold))
         painter.setPen(QColor("#EF3340"))
         painter.drawText(rect.adjusted(12, 8, -12, 0), Qt.AlignLeft | Qt.AlignTop, self._title)
 
         if not self._items:
             painter.setPen(QColor("#94949E"))
-            painter.setFont(QFont("Segoe UI", 9))
+            painter.setFont(_ui_font(9))
             painter.drawText(rect, Qt.AlignCenter, self._empty_text)
             return
 
@@ -342,13 +452,15 @@ class NetDeltaBarChartWidget(QWidget):
         n = len(self._items)
         slot_w = plot_w / max(1, n)
         bar_w = max(10.0, min(42.0, slot_w * 0.56))
-        val_font = QFont("Segoe UI", 8, QFont.Bold)
-        lbl_font = QFont("Segoe UI", 8)
+        val_font = _ui_font(8, QFont.Bold)
+        lbl_font = _ui_font(8)
+        self._slot_rects = []
 
         for idx, (label, val) in enumerate(self._items):
             cx = left + slot_w * (idx + 0.5)
             x = cx - bar_w / 2.0
             h = abs(val) * scale
+            self._slot_rects.append((QRectF(cx - slot_w / 2.0, top, slot_w, plot_h + 24), idx, label, val))
 
             if val > 0:
                 y = zero_y - h
@@ -428,18 +540,18 @@ class StackedProportionBarWidget(QWidget):
         painter.setPen(QPen(QColor("#333338"), 1))
         painter.drawRoundedRect(rect.adjusted(0, 0, -1, -1), 6, 6)
 
-        painter.setFont(QFont("Segoe UI", 10, QFont.Bold))
+        painter.setFont(_ui_font(10, QFont.Bold))
         painter.setPen(QColor("#EF3340"))
         painter.drawText(rect.adjusted(14, 10, -14, 0), Qt.AlignLeft | Qt.AlignTop, self._title)
 
         if self._subtitle:
-            painter.setFont(QFont("Segoe UI", 8))
+            painter.setFont(_ui_font(8))
             painter.setPen(QColor("#94949E"))
             painter.drawText(rect.adjusted(14, 29, -14, 0), Qt.AlignLeft | Qt.AlignTop, self._subtitle)
 
         if not self._segments or self._total <= 0:
             painter.setPen(QColor("#94949E"))
-            painter.setFont(QFont("Segoe UI", 9))
+            painter.setFont(_ui_font(9))
             painter.drawText(rect.adjusted(14, 44, -14, -10), Qt.AlignCenter, self._empty_text)
             return
 
@@ -470,8 +582,8 @@ class StackedProportionBarWidget(QWidget):
         leg_y = bar_y + bar_h + 14
         n = len(self._segments)
         col_w = bar_w / max(1, n)
-        lbl_font = QFont("Segoe UI", 9, QFont.Bold)
-        sub_font = QFont("Segoe UI", 8)
+        lbl_font = _ui_font(9, QFont.Bold)
+        sub_font = _ui_font(8)
         for idx, (lbl, cnt, col_hex) in enumerate(self._segments):
             sx = int(bar_x + idx * col_w)
             pct = (cnt / self._total) * 100.0 if self._total > 0 else 0.0
@@ -538,7 +650,7 @@ class HorizontalComparisonBarWidget(QWidget):
         painter.setPen(QPen(QColor("#333338"), 1))
         painter.drawRoundedRect(rect.adjusted(0, 0, -1, -1), 6, 6)
 
-        painter.setFont(QFont("Segoe UI", 10, QFont.Bold))
+        painter.setFont(_ui_font(10, QFont.Bold))
         painter.setPen(QColor("#EF3340"))
         painter.drawText(rect.adjusted(14, 10, -14, 0), Qt.AlignLeft | Qt.AlignTop, self._title)
 
@@ -546,7 +658,7 @@ class HorizontalComparisonBarWidget(QWidget):
         net_sign = "+" if net > 0 else ("-" if net < 0 else "")
         net_txt = f"{self._net_label}: {net_sign}{fmt_int(abs(net), self._lang)}"
         net_col = "#22C55E" if net > 0 else ("#EF3340" if net < 0 else "#F1F1F3")
-        painter.setFont(QFont("Segoe UI", 9, QFont.Bold))
+        painter.setFont(_ui_font(9, QFont.Bold))
         painter.setPen(QColor(net_col))
         painter.drawText(rect.adjusted(14, 10, -14, 0), Qt.AlignRight | Qt.AlignTop, net_txt)
 
@@ -565,8 +677,8 @@ class HorizontalComparisonBarWidget(QWidget):
         row_y = 46
         bar_h = 22
 
-        lbl_font = QFont("Segoe UI", 9, QFont.Bold)
-        val_font = QFont("Segoe UI", 9, QFont.Bold)
+        lbl_font = _ui_font(9, QFont.Bold)
+        val_font = _ui_font(9, QFont.Bold)
 
         for lbl, val, val_str, col_hex in rows:
             painter.setFont(lbl_font)

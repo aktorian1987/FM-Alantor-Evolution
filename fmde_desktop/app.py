@@ -47,7 +47,7 @@ def main(argv: list[str] | None = None) -> int:
 
     parser = argparse.ArgumentParser(prog=APP_SHORT, description=APP_NAME)
     parser.add_argument("--version", action="store_true", help="Print application and algorithm version")
-    parser.add_argument("--smoke-test", action="store_true", help="Verify 5-tab UI boot and exit cleanly")
+    parser.add_argument("--smoke-test", action="store_true", help="Verify seven main tabs and exit cleanly")
     parser.add_argument("--discover-profile", type=Path, help="Save read-only compatibility evidence to a new JSON file")
     args, qt_args = parser.parse_known_args(argv)
     if args.discover_profile:
@@ -84,7 +84,22 @@ def main(argv: list[str] | None = None) -> int:
             win = MainWindow(smoke_settings, auto_poll=False)
             app.processEvents()
             tab_count = win.tabs.count()
-            assert tab_count == 5, f"Expected 5 tabs, got {tab_count}"
+            # Identify each page by its widget or a distinctive child in every locale.
+            pages = (
+                ("Overview", win.cmb_package),
+                ("Players", win.tbl_players),
+                ("Global Analysis", win.global_analysis_tab),
+                ("Player Discovery", win.player_discovery_tab),
+                ("Reports", win.btn_exp_csv),
+                ("Settings", win.sp_ramp),
+                ("About", win.lbl_about_ver),
+            )
+            if tab_count != len(pages):
+                raise AssertionError(f"Expected {len(pages)} tabs, got {tab_count}")
+            for index, (name, marker) in enumerate(pages):
+                page = win.tabs.widget(index)
+                if page is not marker and not page.isAncestorOf(marker):
+                    raise AssertionError(f"Expected {name} at tab index {index}")
             print(f"SMOKE_TEST_OK v{APP_VERSION} algorithm={V2_ALGORITHM_VERSION} tabs={tab_count}", flush=True)
             win.close()
             app.processEvents()

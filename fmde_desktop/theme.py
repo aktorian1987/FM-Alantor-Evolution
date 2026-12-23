@@ -15,7 +15,7 @@ ALANTOR_QSS = """
 QMainWindow, QWidget {
     background-color: #101012;
     color: #F1F1F3;
-    font-family: "Segoe UI", "Inter", sans-serif;
+    font-family: "Segoe UI", "Inter", "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", sans-serif;
     font-size: 13px;
 }
 QTabWidget::pane {

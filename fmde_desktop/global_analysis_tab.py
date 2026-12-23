@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from PySide6.QtCore import QAbstractTableModel, QModelIndex, QSortFilterProxyModel, Qt
+from PySide6.QtCore import QAbstractTableModel, QModelIndex, QSortFilterProxyModel, Qt, Signal
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QButtonGroup,
@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QPushButton,
     QScrollArea,
+    QSizePolicy,
     QSpinBox,
     QSplitter,
     QStackedWidget,
@@ -36,7 +37,14 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from fmde.analytics import GlobalAnalysisSummary, GroupStats, PA_BUCKET_LABELS, UNKNOWN_KEY
+from fmde.analytics import (
+    ELITE_THRESHOLDS,
+    GlobalAnalysisSummary,
+    GroupStats,
+    PA_BUCKET_LABELS,
+    PlayerFilterCriteria,
+    UNKNOWN_KEY,
+)
 from fmde_desktop.charts import (
     GroupedBarChartWidget,
     HorizontalComparisonBarWidget,
@@ -65,6 +73,27 @@ _POS_I18N_KEYS: dict[str, str] = {
     "DEF": "ga_pos_DEF",
     "MID": "ga_pos_MID",
     "ATT": "ga_pos_ATT",
+}
+
+_PA_BUCKET_BOUNDS: tuple[tuple[int, int], ...] = (
+    (1, 99),
+    (100, 119),
+    (120, 139),
+    (140, 159),
+    (160, 179),
+    (180, 189),
+    (190, 199),
+    (200, 200),
+)
+
+_AGE_GROUP_BOUNDS: dict[str, tuple[int | None, int | None, bool]] = {
+    "<=17": (0, 17, False),
+    "18-20": (18, 20, False),
+    "21-23": (21, 23, False),
+    "24-27": (24, 27, False),
+    "28-31": (28, 31, False),
+    "32+": (32, None, False),
+    "Unknown": (None, None, True),
 }
 
 
@@ -253,8 +282,10 @@ class GroupStatsFilterProxyModel(QSortFilterProxyModel):
 
 class FilterableGroupTablePanel(QWidget):
     """Self-contained titled panel with independent search, optional UID country filter, min-players,
-    clear button, shown/total count indicator, and sortable `QTableView`.
+    clear button, View Players drill-down action, shown/total count indicator, and sortable `QTableView`.
     """
+
+    groupActivated = Signal(object)  # GroupStats
 
     def __init__(
         self,
@@ -272,6 +303,7 @@ class FilterableGroupTablePanel(QWidget):
         self._search_ph_key = search_placeholder_key
         self._with_country_filter = with_country_filter
         self._missing_meta_key = missing_meta_key
+        self._drilldown_enabled = True
 
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
@@ -331,6 +363,13 @@ class FilterableGroupTablePanel(QWidget):
         self.btn_clear.setCursor(Qt.PointingHandCursor)
         self.btn_clear.clicked.connect(self.clear_filters)
         flt_row.addWidget(self.btn_clear)
+
+        self.btn_view_players = QPushButton()
+        self.btn_view_players.setObjectName("PrimaryButton")
+        self.btn_view_players.setCursor(Qt.PointingHandCursor)
+        self.btn_view_players.setEnabled(False)
+        self.btn_view_players.clicked.connect(self._on_view_selected_clicked)
+        flt_row.addWidget(self.btn_view_players)
         lay.addLayout(flt_row)
 
         # Model + Proxy + TableView
@@ -352,9 +391,45 @@ class FilterableGroupTablePanel(QWidget):
         for c in range(1, len(GROUP_COL_KEYS)):
             hdr.setSectionResizeMode(c, QHeaderView.ResizeToContents)
         self.table.sortByColumn(1, Qt.DescendingOrder)
+        self.table.doubleClicked.connect(self._on_table_double_clicked)
+        self.table.selectionModel().selectionChanged.connect(self._sync_view_btn)
         lay.addWidget(self.table, 1)
 
         self.retranslate(lang)
+
+    def selected_group(self) -> GroupStats | None:
+        sel = self.table.selectionModel().selectedRows()
+        if not sel:
+            cur = self.table.currentIndex()
+            if not cur.isValid():
+                return None
+            idx = cur
+        else:
+            idx = sel[0]
+        src = self.proxy.mapToSource(idx)
+        return self.model.get_group(src.row())
+
+    def set_drilldown_enabled(self, enabled: bool) -> None:
+        self._drilldown_enabled = bool(enabled)
+        self._sync_view_btn()
+
+    def _sync_view_btn(self, *_args) -> None:
+        self.btn_view_players.setEnabled(self._drilldown_enabled and self.selected_group() is not None)
+
+    def _on_view_selected_clicked(self) -> None:
+        if not self._drilldown_enabled:
+            return
+        g = self.selected_group()
+        if g is not None:
+            self.groupActivated.emit(g)
+
+    def _on_table_double_clicked(self, index: QModelIndex) -> None:
+        if not self._drilldown_enabled or not index.isValid():
+            return
+        src = self.proxy.mapToSource(index)
+        g = self.model.get_group(src.row())
+        if g is not None:
+            self.groupActivated.emit(g)
 
     def set_groups(self, groups: tuple[GroupStats, ...] | list[GroupStats], *, is_new_analysis: bool) -> None:
         # Preserve selected country UID across updates; reset safely if missing in new analysis
@@ -455,6 +530,8 @@ class FilterableGroupTablePanel(QWidget):
         self.ed_search.setPlaceholderText(t(self._search_ph_key))
         self.lbl_min.setText(t("ga_flt_min_players"))
         self.btn_clear.setText(t("ga_flt_clear"))
+        self.btn_view_players.setText(t("ga_btn_view_players"))
+        self.table.setToolTip(t("ga_tbl_dblclick_tip"))
         if self._missing_meta_key is not None:
             self.lbl_missing_meta.setText(t(self._missing_meta_key))
         if self.lbl_country is not None and self.cmb_country is not None:
@@ -513,7 +590,9 @@ def _make_simple_group_table_view(model: GroupStatsTableModel) -> tuple[QTableVi
 
 
 class GlobalAnalysisTab(QWidget):
-    """Main Tab #3: Global Potential Analysis with 5 segmented sub-views & independent table filters."""
+    """Main Tab #3: Global Potential Analysis with 5 segmented sub-views & 8-group drill-down."""
+
+    drillDownRequested = Signal(object, object, int)  # (PlayerFilterCriteria, source_spec, analysis_generation)
 
     SUB_KEYS: tuple[str, ...] = (
         "ga_sub_overview",
@@ -531,6 +610,7 @@ class GlobalAnalysisTab(QWidget):
         self._pkg_key: str | None = None
         self._season_span: str = "-"
         self._analysis_date: date | None = None
+        self._analysis_generation: int = 0
         self._is_stale: bool = False
         self._is_updating: bool = False
 
@@ -548,7 +628,9 @@ class GlobalAnalysisTab(QWidget):
         el.addStretch(1)
         empty_card = QFrame()
         empty_card.setObjectName("Card")
-        empty_card.setMaximumWidth(640)
+        empty_card.setMinimumWidth(460)
+        empty_card.setMaximumWidth(680)
+        empty_card.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Minimum)
         ecl = QVBoxLayout(empty_card)
         ecl.setContentsMargins(24, 24, 24, 24)
         ecl.setSpacing(10)
@@ -558,6 +640,7 @@ class GlobalAnalysisTab(QWidget):
         self.lbl_empty_body = QLabel()
         self.lbl_empty_body.setAlignment(Qt.AlignCenter)
         self.lbl_empty_body.setWordWrap(True)
+        self.lbl_empty_body.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Minimum)
         self.lbl_empty_body.setObjectName("MutedLabel")
         ecl.addWidget(self.lbl_empty_title)
         ecl.addWidget(self.lbl_empty_body)
@@ -718,18 +801,23 @@ class GlobalAnalysisTab(QWidget):
 
         self.chart_pa_dist = GroupedBarChartWidget("")
         self.chart_pa_dist.setMinimumHeight(260)
+        self.chart_pa_dist.barClicked.connect(self._on_pa_bucket_bar_clicked)
         lay.addWidget(self.chart_pa_dist)
 
         elite_row = QHBoxLayout()
         elite_row.setSpacing(10)
         self.chart_elite = GroupedBarChartWidget("")
         self.chart_elite.setMinimumHeight(250)
+        self.chart_elite.barClicked.connect(self._on_elite_bar_clicked)
         elite_row.addWidget(self.chart_elite, 3)
 
+        elite_right = QVBoxLayout()
+        elite_right.setSpacing(6)
         self.tbl_elite = QTableWidget(5, 4)
         self.tbl_elite.setEditTriggers(QTableWidget.NoEditTriggers)
         self.tbl_elite.setAlternatingRowColors(True)
-        self.tbl_elite.setSelectionMode(QTableWidget.NoSelection)
+        self.tbl_elite.setSelectionMode(QTableWidget.SingleSelection)
+        self.tbl_elite.setSelectionBehavior(QTableWidget.SelectRows)
         self.tbl_elite.setItemDelegate(_NoFocusDelegate(self.tbl_elite))
         self.tbl_elite.verticalHeader().setVisible(False)
         self.tbl_elite.verticalHeader().setDefaultSectionSize(32)
@@ -738,8 +826,26 @@ class GlobalAnalysisTab(QWidget):
         for c in (1, 2, 3):
             eh.setSectionResizeMode(c, QHeaderView.ResizeToContents)
         self.tbl_elite.setMinimumWidth(310)
-        self.tbl_elite.setMaximumHeight(250)
-        elite_row.addWidget(self.tbl_elite, 2)
+        self.tbl_elite.setMaximumHeight(210)
+        self.tbl_elite.cellDoubleClicked.connect(self._on_elite_cell_double_clicked)
+        self.tbl_elite.itemSelectionChanged.connect(self._sync_elite_buttons)
+        elite_right.addWidget(self.tbl_elite)
+
+        elite_btns = QHBoxLayout()
+        elite_btns.setSpacing(6)
+        self.btn_elite_cur = QPushButton()
+        self.btn_elite_cur.setCursor(Qt.PointingHandCursor)
+        self.btn_elite_cur.setEnabled(False)
+        self.btn_elite_cur.clicked.connect(lambda _c=False: self._on_elite_button_clicked(0))
+        self.btn_elite_eff = QPushButton()
+        self.btn_elite_eff.setObjectName("PrimaryButton")
+        self.btn_elite_eff.setCursor(Qt.PointingHandCursor)
+        self.btn_elite_eff.setEnabled(False)
+        self.btn_elite_eff.clicked.connect(lambda _c=False: self._on_elite_button_clicked(1))
+        elite_btns.addWidget(self.btn_elite_cur)
+        elite_btns.addWidget(self.btn_elite_eff)
+        elite_right.addLayout(elite_btns)
+        elite_row.addLayout(elite_right, 2)
         lay.addLayout(elite_row)
         lay.addStretch(1)
 
@@ -762,26 +868,50 @@ class GlobalAnalysisTab(QWidget):
         charts_row.setSpacing(10)
         self.chart_age_net = NetDeltaBarChartWidget("")
         self.chart_age_net.setMinimumHeight(215)
+        self.chart_age_net.barClicked.connect(self._on_age_bar_clicked)
         self.chart_pos_net = NetDeltaBarChartWidget("")
         self.chart_pos_net.setMinimumHeight(215)
+        self.chart_pos_net.barClicked.connect(self._on_pos_bar_clicked)
         charts_row.addWidget(self.chart_age_net, 3)
         charts_row.addWidget(self.chart_pos_net, 2)
         lay.addLayout(charts_row)
 
+        age_hdr = QHBoxLayout()
         self.lbl_tbl_age = QLabel()
         self.lbl_tbl_age.setStyleSheet("font-weight: 700; color: #EF3340; background: transparent;")
-        lay.addWidget(self.lbl_tbl_age)
+        self.btn_age_view = QPushButton()
+        self.btn_age_view.setObjectName("PrimaryButton")
+        self.btn_age_view.setCursor(Qt.PointingHandCursor)
+        self.btn_age_view.setEnabled(False)
+        self.btn_age_view.clicked.connect(self._on_age_view_clicked)
+        age_hdr.addWidget(self.lbl_tbl_age)
+        age_hdr.addStretch(1)
+        age_hdr.addWidget(self.btn_age_view)
+        lay.addLayout(age_hdr)
         self.model_age = GroupStatsTableModel(self._lang, parent=self)
         self.tbl_age, self.proxy_age = _make_simple_group_table_view(self.model_age)
         self.tbl_age.setMinimumHeight(195)
+        self.tbl_age.doubleClicked.connect(self._on_age_table_double_clicked)
+        self.tbl_age.selectionModel().selectionChanged.connect(self._sync_demo_buttons)
         lay.addWidget(self.tbl_age)
 
+        pos_hdr = QHBoxLayout()
         self.lbl_tbl_pos = QLabel()
         self.lbl_tbl_pos.setStyleSheet("font-weight: 700; color: #EF3340; background: transparent;")
-        lay.addWidget(self.lbl_tbl_pos)
+        self.btn_pos_view = QPushButton()
+        self.btn_pos_view.setObjectName("PrimaryButton")
+        self.btn_pos_view.setCursor(Qt.PointingHandCursor)
+        self.btn_pos_view.setEnabled(False)
+        self.btn_pos_view.clicked.connect(self._on_pos_view_clicked)
+        pos_hdr.addWidget(self.lbl_tbl_pos)
+        pos_hdr.addStretch(1)
+        pos_hdr.addWidget(self.btn_pos_view)
+        lay.addLayout(pos_hdr)
         self.model_pos = GroupStatsTableModel(self._lang, localize_positions=True, parent=self)
         self.tbl_pos, self.proxy_pos = _make_simple_group_table_view(self.model_pos)
         self.tbl_pos.setMinimumHeight(155)
+        self.tbl_pos.doubleClicked.connect(self._on_pos_table_double_clicked)
+        self.tbl_pos.selectionModel().selectionChanged.connect(self._sync_demo_buttons)
         lay.addWidget(self.tbl_pos)
 
         scroll.setWidget(page)
@@ -818,6 +948,8 @@ class GlobalAnalysisTab(QWidget):
             lang=self._lang,
             parent=self,
         )
+        self.panel_nat.groupActivated.connect(self._on_nation_group_activated)
+        self.panel_cc.groupActivated.connect(self._on_club_country_group_activated)
         # Compatibility aliases
         self.model_nat = self.panel_nat.model
         self.tbl_nat = self.panel_nat.table
@@ -862,6 +994,8 @@ class GlobalAnalysisTab(QWidget):
             lang=self._lang,
             parent=self,
         )
+        self.panel_league.groupActivated.connect(self._on_league_group_activated)
+        self.panel_club.groupActivated.connect(self._on_club_group_activated)
         # Compatibility aliases
         self.model_league = self.panel_league.model
         self.tbl_league = self.panel_league.table
@@ -893,6 +1027,7 @@ class GlobalAnalysisTab(QWidget):
     def set_updating(self, updating: bool) -> None:
         self._is_updating = updating
         self.lbl_updating.setVisible(updating)
+        self._sync_drilldown_enabled()
 
     def clear_analysis(self, *, stale: bool = False) -> None:
         """Clear displayed statistics and switch to empty/stale state."""
@@ -910,6 +1045,7 @@ class GlobalAnalysisTab(QWidget):
             panel.set_groups([], is_new_analysis=True)
         self._outer_stack.setCurrentIndex(0)
         self._refresh_empty_texts()
+        self._sync_drilldown_enabled()
 
     def set_summary(
         self,
@@ -920,9 +1056,12 @@ class GlobalAnalysisTab(QWidget):
         analysis_date: date | None,
         is_new_analysis: bool = True,
         protective_balance=None,
+        analysis_generation: int | None = None,
     ) -> None:
         """Update all 5 sub-sections from a fresh `GlobalAnalysisSummary`."""
         self._summary = summary
+        if analysis_generation is not None:
+            self._analysis_generation = int(analysis_generation)
         if protective_balance is not None or is_new_analysis:
             self._protective_balance = protective_balance
         self._pkg_key = package_code
@@ -933,6 +1072,134 @@ class GlobalAnalysisTab(QWidget):
         self.lbl_updating.setVisible(False)
         self._outer_stack.setCurrentIndex(1)
         self._render_summary(is_new_analysis=is_new_analysis)
+        self._sync_drilldown_enabled()
+
+    # ------------------------------------------------------------------
+    # FMAE-013.4 — 8-Group Drill-Down Handlers (Async & Generation Safe)
+    # ------------------------------------------------------------------
+    def _can_drill_down(self) -> bool:
+        return (self._summary is not None) and (not self._is_stale) and (not self._is_updating)
+
+    def _sync_drilldown_enabled(self) -> None:
+        ok = self._can_drill_down()
+        hint = tr(self._lang, "ga_chart_click_hint")
+        for ch in (self.chart_pa_dist, self.chart_elite, self.chart_age_net, self.chart_pos_net):
+            ch.set_clickable(ok, hint=hint)
+        for panel in (self.panel_nat, self.panel_cc, self.panel_league, self.panel_club):
+            panel.set_drilldown_enabled(ok)
+        self._sync_elite_buttons()
+        self._sync_demo_buttons()
+
+    def _sync_elite_buttons(self) -> None:
+        ok = self._can_drill_down() and self.tbl_elite.currentRow() >= 0
+        self.btn_elite_cur.setEnabled(ok)
+        self.btn_elite_eff.setEnabled(ok)
+
+    def _sync_demo_buttons(self, *_args) -> None:
+        ok = self._can_drill_down()
+        self.btn_age_view.setEnabled(ok and self.tbl_age.currentIndex().isValid())
+        self.btn_pos_view.setEnabled(ok and self.tbl_pos.currentIndex().isValid())
+
+    def _emit_drill_down(self, criteria: PlayerFilterCriteria, source_spec: dict) -> None:
+        if not self._can_drill_down():
+            return
+        self.drillDownRequested.emit(criteria, source_spec, self._analysis_generation)
+
+    def _on_pa_bucket_bar_clicked(self, cat_idx: int, series_idx: int) -> None:
+        if not self._can_drill_down() or not (0 <= cat_idx < len(PA_BUCKET_LABELS)):
+            return
+        bucket = PA_BUCKET_LABELS[cat_idx]
+        lo, hi = _PA_BUCKET_BOUNDS[cat_idx]
+        if series_idx == 0:
+            crit = PlayerFilterCriteria(current_pa_min=lo, current_pa_max=hi, require_valid_capa=True)
+            spec = {"kind": "pa_cur", "bucket": bucket}
+        else:
+            crit = PlayerFilterCriteria(effective_pa_min=lo, effective_pa_max=hi, require_valid_capa=True)
+            spec = {"kind": "pa_eff", "bucket": bucket}
+        self._emit_drill_down(crit, spec)
+
+    def _drill_elite(self, row_idx: int, series_idx: int) -> None:
+        if not self._can_drill_down() or not (0 <= row_idx < len(ELITE_THRESHOLDS)):
+            return
+        thr = ELITE_THRESHOLDS[row_idx]
+        bucket = "200" if thr == 200 else f"{thr}+"
+        hi = 200 if thr == 200 else None
+        if series_idx == 0:
+            crit = PlayerFilterCriteria(current_pa_min=thr, current_pa_max=hi, require_valid_capa=True)
+            spec = {"kind": "elite_cur", "bucket": bucket}
+        else:
+            crit = PlayerFilterCriteria(effective_pa_min=thr, effective_pa_max=hi, require_valid_capa=True)
+            spec = {"kind": "elite_eff", "bucket": bucket}
+        self._emit_drill_down(crit, spec)
+
+    def _on_elite_bar_clicked(self, cat_idx: int, series_idx: int) -> None:
+        self._drill_elite(cat_idx, series_idx)
+
+    def _on_elite_cell_double_clicked(self, row: int, col: int) -> None:
+        # Col 1 = Current PA; Col 2 (and Col 0/3 default) = Proposed / Effective PA
+        self._drill_elite(row, 0 if col == 1 else 1)
+
+    def _on_elite_button_clicked(self, series_idx: int) -> None:
+        row = self.tbl_elite.currentRow()
+        if row >= 0:
+            self._drill_elite(row, series_idx)
+
+    def _drill_age_group(self, g: GroupStats) -> None:
+        key = str(g.key)
+        lo, hi, unk = _AGE_GROUP_BOUNDS.get(key, (None, None, key == "Unknown"))
+        crit = PlayerFilterCriteria(age_min=lo, age_max=hi, age_unknown_only=unk)
+        self._emit_drill_down(crit, {"kind": "age", "key": key, "is_unknown": unk})
+
+    def _on_age_bar_clicked(self, idx: int) -> None:
+        if self._summary is not None and 0 <= idx < len(self._summary.by_age_group):
+            self._drill_age_group(self._summary.by_age_group[idx])
+
+    def _on_age_table_double_clicked(self, index: QModelIndex) -> None:
+        if index.isValid():
+            g = self.model_age.get_group(self.proxy_age.mapToSource(index).row())
+            if g is not None:
+                self._drill_age_group(g)
+
+    def _on_age_view_clicked(self) -> None:
+        idx = self.tbl_age.currentIndex()
+        if idx.isValid():
+            self._on_age_table_double_clicked(idx)
+
+    def _drill_pos_group(self, g: GroupStats) -> None:
+        key = str(g.key)
+        crit = PlayerFilterCriteria(pos_group=key)
+        self._emit_drill_down(crit, {"kind": "pos", "key": key, "is_unknown": key == "Unknown"})
+
+    def _on_pos_bar_clicked(self, idx: int) -> None:
+        if self._summary is not None and 0 <= idx < len(self._summary.by_position):
+            self._drill_pos_group(self._summary.by_position[idx])
+
+    def _on_pos_table_double_clicked(self, index: QModelIndex) -> None:
+        if index.isValid():
+            g = self.model_pos.get_group(self.proxy_pos.mapToSource(index).row())
+            if g is not None:
+                self._drill_pos_group(g)
+
+    def _on_pos_view_clicked(self) -> None:
+        idx = self.tbl_pos.currentIndex()
+        if idx.isValid():
+            self._on_pos_table_double_clicked(idx)
+
+    def _on_nation_group_activated(self, g: GroupStats) -> None:
+        crit = PlayerFilterCriteria(nation_key=g.key)
+        self._emit_drill_down(crit, {"kind": "nation", "label": g.label, "is_unknown": g.key == UNKNOWN_KEY})
+
+    def _on_club_country_group_activated(self, g: GroupStats) -> None:
+        crit = PlayerFilterCriteria(club_nation_key=g.key)
+        self._emit_drill_down(crit, {"kind": "club_nation", "label": g.label, "is_unknown": g.key == UNKNOWN_KEY})
+
+    def _on_league_group_activated(self, g: GroupStats) -> None:
+        crit = PlayerFilterCriteria(league_key=g.key)
+        self._emit_drill_down(crit, {"kind": "league", "label": g.label, "is_unknown": g.key == UNKNOWN_KEY})
+
+    def _on_club_group_activated(self, g: GroupStats) -> None:
+        crit = PlayerFilterCriteria(club_key=g.key)
+        self._emit_drill_down(crit, {"kind": "club", "label": g.label, "is_unknown": g.key == UNKNOWN_KEY})
 
     def retranslate(self, lang: str) -> None:
         """Update all TR/EN labels while preserving summary, filters, sort order, and active sub-section."""
@@ -957,8 +1224,16 @@ class GlobalAnalysisTab(QWidget):
 
         self.lbl_tbl_age.setText(t("ga_tbl_age_title"))
         self.lbl_tbl_pos.setText(t("ga_tbl_pos_title"))
+        self.btn_elite_cur.setText(t("ga_btn_view_cur_pa"))
+        self.btn_elite_eff.setText(t("ga_btn_view_eff_pa"))
+        self.btn_age_view.setText(t("ga_btn_view_players"))
+        self.btn_pos_view.setText(t("ga_btn_view_players"))
+        self.tbl_elite.setToolTip(t("ga_tbl_dblclick_tip"))
+        self.tbl_age.setToolTip(t("ga_tbl_dblclick_tip"))
+        self.tbl_pos.setToolTip(t("ga_tbl_dblclick_tip"))
         self.lbl_geo_note.setText(t("ga_geo_note"))
         self.lbl_lc_note.setText(t("ga_lc_note"))
+        self._sync_drilldown_enabled()
 
         self.model_age.set_language(lang)
         self.model_pos.set_language(lang)

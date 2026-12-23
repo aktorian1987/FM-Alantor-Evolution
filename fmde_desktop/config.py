@@ -1,36 +1,17 @@
-"""Lightweight local preferences for FM Alantor Evolution (FMAE v1.0.0).
+"""Lightweight local preferences for FM Alantor Evolution (FMAE).
 
-Stateless: stores ONLY language, selected package, chart toggle, and v2.0 parameters.
+Stateless: stores ONLY language, selected package, chart toggle, and v2.2 parameters.
 Never deletes or mutates legacy FMDE user data folders.
 """
 from __future__ import annotations
 
-import ctypes
 import json
-import locale
 import os
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from fmde.v2.config import FMDEV2Config
-
-
-def detect_system_language() -> str:
-    """Return 'tr' if Windows UI / OS locale is Turkish, otherwise 'en'."""
-    if os.name == "nt":
-        try:
-            lang_id = ctypes.windll.kernel32.GetUserDefaultUILanguage()
-            # Primary language ID 0x1F = LANG_TURKISH
-            return "tr" if (lang_id & 0x3FF) == 0x1F else "en"
-        except Exception:
-            pass
-    try:
-        loc = (locale.getlocale()[0] or "").lower()
-        if loc.startswith("tr") or "turkish" in loc:
-            return "tr"
-    except Exception:
-        pass
-    return "en"
+from fmde_desktop.i18n import detect_system_language, resolve_language_code
 
 
 def default_app_data_dir() -> Path:
@@ -46,7 +27,7 @@ def default_app_data_dir() -> Path:
 
 @dataclass
 class DesktopSettings:
-    language: str = field(default_factory=detect_system_language)  # "tr" | "en"
+    language: str = field(default_factory=detect_system_language)
     v2_package: str = "full_season"
     v2_config: dict = field(default_factory=lambda: FMDEV2Config().to_dict())
     show_zero_in_chart: bool = False
@@ -63,8 +44,8 @@ class DesktopSettings:
             try:
                 data = json.loads(cfg_path.read_text(encoding="utf-8"))
                 valid = {k: v for k, v in data.items() if k in cls.__dataclass_fields__}
-                if valid.get("language") not in ("tr", "en"):
-                    valid["language"] = detect_system_language()
+                resolved = resolve_language_code(valid.get("language"))
+                valid["language"] = resolved if resolved is not None else detect_system_language()
                 return cls(**valid)
             except Exception:
                 pass
