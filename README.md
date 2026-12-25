@@ -1,15 +1,11 @@
 <p align="center">
-  <img src="assets/fmae_banner.png" alt="FM Alantor Evolution Banner" width="760">
-</p>
-
-<p align="center">
-  <img src="assets/alantor_shield.svg" alt="Alantor Shield Logo" width="84">
+  <img src="docs/marketing/FMAE_v200_GitHub_Banner.png" alt="FM Alantor Evolution v2.0.0 — Beyond Potential. Performance Shapes Ability." width="100%">
 </p>
 
 <h1 align="center">FM Alantor Evolution (FMAE) v2.0.0</h1>
 
 <p align="center">
-  <strong>Performance Shapes Ability</strong> &nbsp;•&nbsp; <strong>Performans Yeteneği Şekillendirir</strong> &nbsp;•&nbsp; <strong>表现塑造能力</strong>
+  <strong>Beyond Potential. Performance Shapes Ability.</strong> &nbsp;•&nbsp; <strong>Performans Yeteneği Şekillendirir</strong> &nbsp;•&nbsp; <strong>表现塑造能力</strong>
 </p>
 
 <p align="center">
@@ -30,6 +26,23 @@ See [USER_GUIDE.md](USER_GUIDE.md) (TR / EN / 简体中文), [CHANGELOG.md](CHAN
 - **Persistent Native-Newgen Career Identity:** PID-free career fingerprinting using FM27's verified native newgen flag preserves CA annual budgets, Observer baselines, and duplicate-period protection across FM27 restarts, Save As, and old-save reloads.
 - **Safe Live Writer & Same-Session Undo:** Preflight verification, readback of CA/PA/54 attribute bytes, automatic rollback, persistent Transaction History, and verified same-session Undo.
 - **Zero Python Required:** Portable Windows x64 package — extract anywhere and run `FMAE.exe`.
+
+### Visual Feature Showcase
+
+#### Dynamic Current Ability (`ca_v1.0`)
+<p align="center">
+  <img src="docs/marketing/FMAE_v200_Feature_Dynamic_CA.png" alt="Dynamic Current Ability — Performance Changes Everything" width="100%">
+</p>
+
+#### Dynamic Potential Ability (`fmde_v2.2`)
+<p align="center">
+  <img src="docs/marketing/FMAE_v200_Feature_Dynamic_PA.png" alt="Dynamic Potential Ability — Potential Is No Longer Fixed" width="100%">
+</p>
+
+#### Unified CA + PA Evolution System
+<p align="center">
+  <img src="docs/marketing/FMAE_v200_Feature_Unified_CA_PA.png" alt="Two Engines. One Evolution System. Total User Control." width="100%">
+</p>
 
 ## English Overview
 
