@@ -6,6 +6,7 @@ current-season stats, and completed-season history into canonical FMDE models.
 from __future__ import annotations
 
 import hashlib
+import logging
 import sys
 import warnings
 from dataclasses import dataclass
@@ -16,10 +17,12 @@ if _VENDORED_FMSAVE.is_dir() and str(_VENDORED_FMSAVE) not in sys.path:
     sys.path.insert(0, str(_VENDORED_FMSAVE))
 
 import fmsave
+from fmsave._errors import ReaderCheckError
 
 from fmde.models import PlayerRecord, PosGroup, SaveMetadata
 
-NEWGEN_UID_THRESHOLD = 2_000_000_000
+logger = logging.getLogger(__name__)
+NEWGEN_UID_THRESHOLD = 2_000_000_000  # Deprecated legacy constant; NOT used for newgen classification (FMAE-CA-02)
 
 
 def map_pos_group(natural_positions: tuple[str, ...]) -> PosGroup:
@@ -120,9 +123,13 @@ class SaveReader:
                     if p.club_uid is not None and p.club_reputation is not None:
                         club_reps[p.club_uid] = int(p.club_reputation)
 
-                    # Retired heuristic: CA == 0 or (age >= 45 and no club and no positions)
+                    # Retired heuristic: CA == 0
                     is_retired = ca <= 0
-                    is_newgen = p.unique_id is not None and p.unique_id >= NEWGEN_UID_THRESHOLD
+                    # FMAE-CA-02: Do NOT classify newgens via UID >= 2_000_000_000
+                    # (verified 62.95% of real FM27 Day-1 players have UID >= 2B).
+                    # Disk saves do not expose FM27's live player_made_by_game bit -> UNKNOWN.
+                    is_newgen = False
+                    newgen_status = "UNKNOWN"
 
                     players.append(
                         PlayerRecord(
@@ -142,17 +149,27 @@ class SaveReader:
                             on_loan=bool(p.on_loan),
                             loan_parent_club_uid=p.loan_parent_club_uid,
                             is_newgen=is_newgen,
+                            newgen_status=newgen_status,
                             is_retired=is_retired,
                         )
                     )
 
                 active_club_uids: set[int] = set()
+                extra_warnings: list[str] = []
                 if include_league_tables:
-                    for table in save.league_tables():
-                        for row in getattr(table, "rows", ()) or ():
-                            cuid = getattr(row, "club_uid", None)
-                            if cuid is not None:
-                                active_club_uids.add(cuid)
+                    try:
+                        for table in save.league_tables():
+                            for row in getattr(table, "rows", ()) or ():
+                                cuid = getattr(row, "club_uid", None)
+                                if cuid is not None:
+                                    active_club_uids.add(cuid)
+                    except ReaderCheckError as exc:
+                        msg = (
+                            f"league_tables skipped due to fmsave ReaderCheckError "
+                            f"(non-fatal for player extraction): {exc}"
+                        )
+                        logger.warning(msg)
+                        extra_warnings.append(msg)
 
                 history_rows = list(save.player_season_history()) if include_history else []
                 stats_rows = list(save.player_season_stats()) if include_current_stats else []
@@ -165,5 +182,5 @@ class SaveReader:
             club_reputations=club_reps,
             season_history_rows=history_rows,
             season_stats_rows=stats_rows,
-            warnings=[f"{w.category.__name__}: {w.message}" for w in caught],
+            warnings=[f"{w.category.__name__}: {w.message}" for w in caught] + extra_warnings,
         )

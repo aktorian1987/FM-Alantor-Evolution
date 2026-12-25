@@ -42,6 +42,11 @@ COL_KEYS = [
     "col_mins",
     "col_rat",
     "col_ca",
+    "col_new_ca",
+    "col_delta_ca",
+    "col_ca_mins",
+    "col_ca_rat",
+    "col_ca_status",
     "col_old_pa",
     "col_new_pa",
     "col_delta",
@@ -223,6 +228,9 @@ class PlayerTableModel(QAbstractTableModel):
         self._uid_strs: list[str] = []
         self._club_folded: list[str] = []
         self._league_folded: list[str] = []
+        # FMAE-CA-03: Coordinated CA/PA overlay keyed by save uid
+        self._coord_by_uid: dict[int, object] = {}
+        self._exec_mode_str: str = "pa_only"
 
     @property
     def analysis_generation(self) -> int:
@@ -245,8 +253,12 @@ class PlayerTableModel(QAbstractTableModel):
         *,
         analytics_rows: Iterable[AnalyticsPlayerRow] | None = None,
         generation: int | None = None,
+        coordinated_by_uid: dict[int, object] | None = None,
+        exec_mode_str: str = "pa_only",
     ) -> None:
         self.beginResetModel()
+        self._coord_by_uid = dict(coordinated_by_uid) if coordinated_by_uid else {}
+        self._exec_mode_str = exec_mode_str
         self._analysis_generation = (
             int(generation) if generation is not None else (self._analysis_generation + 1)
         )
@@ -348,10 +360,15 @@ class PlayerTableModel(QAbstractTableModel):
         return ar.current_comp_uid if ar is not None else None
 
     def _is_row_eligible(self, row_idx: int) -> bool:
+        ev = self._rows[row_idx]
+        if self._exec_mode_str in ("ca_only", "ca_and_pa"):
+            cr = self._coord_by_uid.get(ev.uid)
+            if cr is not None:
+                return (cr.final_ca != cr.old_ca) or (cr.final_pa != cr.old_pa)
         ar = self._analytics_per_row[row_idx]
         if ar is not None:
             return is_writer_eligible(ar)
-        return _is_eval_writer_eligible(self._rows[row_idx])
+        return _is_eval_writer_eligible(ev)
 
     def is_writer_eligible_uid(self, uid: int) -> bool:
         r_idx = self._uid_to_row.get(uid)
@@ -480,7 +497,23 @@ class PlayerTableModel(QAbstractTableModel):
         row_idx = index.row()
         ev = self._rows[row_idx]
         col = index.column()
-        d = _ev_delta(ev)
+        cr = self._coord_by_uid.get(ev.uid)
+        if self._exec_mode_str == "ca_only":
+            d = 0
+            eff_new_pa = ev.old_pa
+        elif self._exec_mode_str == "ca_and_pa" and cr is not None:
+            d = cr.delta_pa
+            eff_new_pa = cr.final_pa
+        else:
+            d = _ev_delta(ev)
+            eff_new_pa = ev.new_pa
+
+        new_ca = cr.final_ca if cr is not None else ev.ca
+        d_ca = cr.delta_ca if cr is not None else 0
+        ca_ev = cr.ca_eval if cr is not None else None
+        ca_mins = ca_ev.eval_minutes if (ca_ev is not None and ca_ev.eval_minutes is not None) else 0
+        ca_rat = ca_ev.eval_rating if ca_ev is not None else None
+        ca_st = ca_ev.status if ca_ev is not None else "skipped"
 
         if role == Qt.CheckStateRole and col == 0:
             if not self._is_row_eligible(row_idx):
@@ -513,30 +546,40 @@ class PlayerTableModel(QAbstractTableModel):
             if col == 11:
                 return ev.ca
             if col == 12:
-                return ev.old_pa if ev.old_pa is not None else -1
+                return new_ca
             if col == 13:
-                return ev.new_pa if ev.new_pa is not None else -1
+                return d_ca
             if col == 14:
-                return d
+                return ca_mins
             if col == 15:
-                return ev.status
+                return ca_rat if ca_rat is not None else -1.0
             if col == 16:
-                return getattr(ev, "pro_delta", d)
+                return ca_st
             if col == 17:
-                return getattr(ev, "sub_delta", 0)
+                return ev.old_pa if ev.old_pa is not None else -1
             if col == 18:
-                return getattr(ev, "youth_delta", 0) + getattr(ev, "reserve_delta", 0) + getattr(ev, "ambiguous_delta", 0)
+                return eff_new_pa if eff_new_pa is not None else -1
             if col == 19:
-                return getattr(ev, "breakthrough_delta", 0)
+                return d
             if col == 20:
-                return -getattr(ev, "base_activity_loss", 0.0)
+                return ev.status
             if col == 21:
-                return getattr(ev, "injury_relief_amount", 0.0)
+                return getattr(ev, "pro_delta", d)
             if col == 22:
-                return getattr(ev, "roll_season_delta", 0)
+                return getattr(ev, "sub_delta", 0)
             if col == 23:
-                return getattr(ev, "data_confidence", "KESIN")
+                return getattr(ev, "youth_delta", 0) + getattr(ev, "reserve_delta", 0) + getattr(ev, "ambiguous_delta", 0)
             if col == 24:
+                return getattr(ev, "breakthrough_delta", 0)
+            if col == 25:
+                return -getattr(ev, "base_activity_loss", 0.0)
+            if col == 26:
+                return getattr(ev, "injury_relief_amount", 0.0)
+            if col == 27:
+                return getattr(ev, "roll_season_delta", 0)
+            if col == 28:
+                return getattr(ev, "data_confidence", "KESIN")
+            if col == 29:
                 return (ev.reason or "").casefold()
 
         if role == Qt.DisplayRole:
@@ -566,53 +609,85 @@ class PlayerTableModel(QAbstractTableModel):
             if col == 11:
                 return str(ev.ca)
             if col == 12:
-                return str(ev.old_pa) if ev.old_pa is not None else "-"
+                return str(new_ca)
             if col == 13:
-                return str(ev.new_pa) if ev.new_pa is not None else "-"
+                return f"{d_ca:+d}" if d_ca != 0 else "0"
             if col == 14:
-                return f"{d:+d}" if d != 0 else "0"
+                return str(ca_mins) if ca_mins > 0 else "-"
             if col == 15:
+                return fmt_float(ca_rat, 2, self._lang) if ca_rat is not None else "-"
+            if col == 16:
+                if ev.uid in self._excluded_uids:
+                    return tr(self._lang, "st_excl")
+                return self._status_text(ca_st)
+            if col == 17:
+                return str(ev.old_pa) if ev.old_pa is not None else "-"
+            if col == 18:
+                return str(eff_new_pa) if eff_new_pa is not None else "-"
+            if col == 19:
+                return f"{d:+d}" if d != 0 else "0"
+            if col == 20:
                 if ev.uid in self._excluded_uids:
                     return tr(self._lang, "st_excl")
                 return self._status_text(ev.status)
-            if col == 16:
+            if col == 21:
                 v = getattr(ev, "pro_delta", d)
                 return f"{v:+d}" if v != 0 else "0"
-            if col == 17:
+            if col == 22:
                 v = getattr(ev, "sub_delta", 0)
                 return f"{v:+d}" if v != 0 else "0"
-            if col == 18:
+            if col == 23:
                 v = getattr(ev, "youth_delta", 0) + getattr(ev, "reserve_delta", 0) + getattr(ev, "ambiguous_delta", 0)
                 return f"{v:+d}" if v != 0 else "0"
-            if col == 19:
+            if col == 24:
                 v = getattr(ev, "breakthrough_delta", 0)
                 return f"+{v}" if v > 0 else "0"
-            if col == 20:
+            if col == 25:
                 v = getattr(ev, "base_activity_loss", 0.0)
                 return f"-{fmt_float(v, 2, self._lang)}" if v > 0 else "0"
-            if col == 21:
+            if col == 26:
                 v = getattr(ev, "injury_relief_amount", 0.0)
                 return f"+{fmt_float(v, 2, self._lang)}" if v > 0 else "0"
-            if col == 22:
+            if col == 27:
                 v = getattr(ev, "roll_season_delta", 0)
                 return f"{v:+d}" if v != 0 else "0"
-            if col == 23:
+            if col == 28:
                 return getattr(ev, "data_confidence", "KESIN")
-            if col == 24:
-                return translate_reason(ev.reason or "-", self._lang)
+            if col == 29:
+                if self._exec_mode_str == "ca_only" and ca_ev is not None:
+                    codes = list(ca_ev.reason_codes) + list(cr.coordination_notes)
+                    return ", ".join(codes) if codes else "-"
+                base_r = translate_reason(ev.reason or "-", self._lang)
+                if self._exec_mode_str == "ca_and_pa" and cr is not None and (d_ca != 0 or cr.coordination_notes):
+                    ca_part = f"CA {d_ca:+d}" if d_ca != 0 else ""
+                    cn = ", ".join(cr.coordination_notes)
+                    extra = " ".join(x for x in (ca_part, f"[{cn}]" if cn else "") if x)
+                    return f"{extra} | {base_r}" if extra else base_r
+                return base_r
 
         if role == Qt.ForegroundRole:
             if ev.uid in self._excluded_uids:
                 return QColor("#F59E0B")
-            if col == 14:
+            if col in (12, 13):
+                if d_ca > 0:
+                    return QColor("#22C55E")
+                if d_ca < 0:
+                    return QColor("#EF3340")
+                if col == 13:
+                    return QColor("#94949E")
+            if col == 16 and ca_st == "skipped":
+                return QColor("#94949E")
+            if col in (18, 19):
                 if d > 0:
                     return QColor("#22C55E")
                 if d < 0:
                     return QColor("#EF3340")
-            if col == 15 and ev.status == "skipped":
+                if col == 19:
+                    return QColor("#94949E")
+            if col == 20 and ev.status == "skipped":
                 return QColor("#94949E")
 
-        if role == Qt.TextAlignmentRole and col in (2, 3, 7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 18, 19, 20, 21, 22):
+        if role == Qt.TextAlignmentRole and col in (2, 3, 7, 8, 9, 10, 11, 12, 13, 14, 15, 17, 18, 19, 21, 22, 23, 24, 25, 26, 27):
             return int(Qt.AlignRight | Qt.AlignVCenter)
 
         return None
@@ -661,6 +736,85 @@ class PlayerFilterProxyModel(QSortFilterProxyModel):
         self.status_filter = criteria.status_filter
         self.invalidateFilter()
 
+    def set_ca_filter_mode(self, mode: str) -> None:
+        """Additional CA/PA filter: all | ca_up | ca_down | ca_changed | pa_up | pa_down | both_changed | any_changed."""
+        m = mode or "all"
+        if getattr(self, "_ca_filter_mode", "all") != m:
+            self._ca_filter_mode = m
+            self.invalidateFilter()
+
+    def ca_filter_mode(self) -> str:
+        return getattr(self, "_ca_filter_mode", "all")
+
+    def _matches_ca_filter(self, model: PlayerTableModel, source_row: int) -> bool:
+        m = getattr(self, "_ca_filter_mode", "all")
+        if m == "all":
+            return True
+        ev = model.get_evaluation(source_row)
+        if ev is None:
+            return False
+        cr = model._coord_by_uid.get(ev.uid)
+        d_ca = cr.delta_ca if cr is not None else 0
+        if model._exec_mode_str == "ca_only":
+            d_pa = 0
+        elif model._exec_mode_str == "ca_and_pa" and cr is not None:
+            d_pa = cr.delta_pa
+        else:
+            d_pa = _ev_delta(ev)
+
+        if m == "ca_up":
+            return d_ca > 0
+        if m == "ca_down":
+            return d_ca < 0
+        if m == "ca_changed":
+            return d_ca != 0
+        if m == "pa_up":
+            return d_pa > 0
+        if m == "pa_down":
+            return d_pa < 0
+        if m == "both_changed":
+            return d_ca != 0 and d_pa != 0
+        if m == "any_changed":
+            return d_ca != 0 or d_pa != 0
+        return True
+
+    def ca_pa_scope_counts(self) -> dict[str, int]:
+        """Return exact CA changed, PA changed, and distinct changed player counts in current filtered view."""
+        model = self.sourceModel()
+        if not isinstance(model, PlayerTableModel):
+            return {"matched": 0, "ca_chg": 0, "pa_chg": 0, "distinct_chg": 0, "excluded": 0, "included_distinct": 0}
+        excl = model._excluded_uids
+        matched = ca_chg = pa_chg = distinct_chg = excl_in_scope = 0
+        for row_idx in range(len(model._rows)):
+            if not self.filterAcceptsRow(row_idx, QModelIndex()):
+                continue
+            matched += 1
+            ev = model._rows[row_idx]
+            cr = model._coord_by_uid.get(ev.uid)
+            d_ca = cr.delta_ca if cr is not None else 0
+            if model._exec_mode_str == "ca_only":
+                d_pa = 0
+            elif model._exec_mode_str == "ca_and_pa" and cr is not None:
+                d_pa = cr.delta_pa
+            else:
+                d_pa = _ev_delta(ev)
+            if d_ca != 0:
+                ca_chg += 1
+            if d_pa != 0:
+                pa_chg += 1
+            if d_ca != 0 or d_pa != 0:
+                distinct_chg += 1
+                if ev.uid in excl:
+                    excl_in_scope += 1
+        return {
+            "matched": matched,
+            "ca_chg": ca_chg,
+            "pa_chg": pa_chg,
+            "distinct_chg": distinct_chg,
+            "excluded": excl_in_scope,
+            "included_distinct": distinct_chg - excl_in_scope,
+        }
+
     def update_filters(
         self,
         *,
@@ -690,6 +844,8 @@ class PlayerFilterProxyModel(QSortFilterProxyModel):
     def filterAcceptsRow(self, source_row: int, source_parent: QModelIndex) -> bool:
         model: PlayerTableModel = self.sourceModel()  # type: ignore[assignment]
         if model is None:
+            return False
+        if not self._matches_ca_filter(model, source_row):
             return False
         if self._criteria.is_empty():
             return True

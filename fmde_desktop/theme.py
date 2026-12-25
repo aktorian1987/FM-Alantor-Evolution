@@ -393,4 +393,18 @@ QFrame#PreviewNoticeBanner {
 
 
 def get_stylesheet(theme: str = "alantor") -> str:
-    return ALANTOR_QSS
+    import sys
+    from pathlib import Path
+
+    base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))
+    chk = base / "assets" / "checkmark.svg"
+    if not chk.is_file():
+        chk = Path(__file__).resolve().parent.parent / "assets" / "checkmark.svg"
+    chk_url = chk.as_posix() if chk.is_file() else ""
+    extra = (
+        f'\nQCheckBox::indicator:checked, QCheckBox::indicator:checked:disabled, '
+        f'QTableView::indicator:checked, QTableWidget::indicator:checked {{ image: url("{chk_url}"); }}\n'
+        if chk_url
+        else ""
+    )
+    return ALANTOR_QSS + extra

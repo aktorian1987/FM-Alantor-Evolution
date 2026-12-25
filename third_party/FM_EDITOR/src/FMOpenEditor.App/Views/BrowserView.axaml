@@ -1,0 +1,211 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:FMOpenEditor.App.ViewModels"
+             xmlns:views="using:FMOpenEditor.App.Views"
+             xmlns:presets="using:FMOpenEditor.Core.Presets"
+             xmlns:model="using:FMOpenEditor.Core.Model"
+             xmlns:c="using:FMOpenEditor.App.Controls"
+             x:Class="FMOpenEditor.App.Views.BrowserView"
+             x:DataType="vm:BrowserViewModel"
+             x:Name="Root">
+
+  <UserControl.Styles>
+    <Style Selector="StackPanel.toolbar.compact TextBlock.label">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <!-- Club / nation / league cells can be followed: hint at it on hover. -->
+    <Style Selector="Border.refcell:pointerover TextBlock.link">
+      <Setter Property="TextDecorations" Value="Underline" />
+      <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+    </Style>
+  </UserControl.Styles>
+
+  <UserControl.DataTemplates>
+    <DataTemplate DataType="vm:EntityEditorViewModel"><views:EntityEditorView /></DataTemplate>
+  </UserControl.DataTemplates>
+
+  <Grid>
+    <!-- The list never gets narrower than one whole search row ("Age between … and …", 776 + padding);
+         the editor never narrower than two Roles-tab columns (2 × 226 with margins, plus padding). -->
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="*" MinWidth="850" />
+      <ColumnDefinition Width="12" />
+      <ColumnDefinition Width="500" MinWidth="500" />
+    </Grid.ColumnDefinitions>
+    <Border Classes="glass" Padding="18,16,18,10">
+      <DockPanel>
+        <!-- Header + search -->
+        <!-- Title and actions on one row, search full width below. On a narrow
+             panel the actions drop their labels (BrowserView.axaml.cs). -->
+        <Grid x:Name="TourSearch" DockPanel.Dock="Top" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" Margin="0,0,0,12">
+          <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+            <TextBlock Classes="h1" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+            <TextBlock Classes="muted" Text="{Binding Summary}" FontSize="12.5" TextTrimming="CharacterEllipsis"
+                       ToolTip.Tip="{Binding Summary}" />
+          </StackPanel>
+          <StackPanel x:Name="Toolbar" Classes="toolbar" Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+            <ToggleButton IsChecked="{Binding ShowFilters}" ToolTip.Tip="Advanced search: filter by any field">
+              <StackPanel Orientation="Horizontal" Spacing="7"><c:Icon Kind="filter" Size="15" /><TextBlock Classes="label" Text="Advanced search" /></StackPanel>
+            </ToggleButton>
+            <ToggleButton IsChecked="{Binding ShowMassEdit}" ToolTip.Tip="Mass edit: change every selected row at once">
+              <StackPanel Orientation="Horizontal" Spacing="7"><c:Icon Kind="edit" Size="15" /><TextBlock Classes="label" Text="Mass edit" /></StackPanel>
+            </ToggleButton>
+            <Button Command="{Binding CompareCommand}" ToolTip.Tip="Compare: select two rows, then compare them side by side">
+              <StackPanel Orientation="Horizontal" Spacing="7"><c:Icon Kind="compare" Size="15" /><TextBlock Classes="label" Text="Compare" /></StackPanel>
+            </Button>
+          </StackPanel>
+          <TextBox Grid.Row="1" Grid.ColumnSpan="2" Classes="search" Watermark="Search by name…" Text="{Binding SearchText, Delay=300}" Margin="0,12,0,0">
+            <TextBox.InnerLeftContent>
+              <c:Icon Kind="search" Size="16" Margin="14,0,-4,0" VerticalAlignment="Center" TextElement.Foreground="{DynamicResource MutedBrush}" />
+            </TextBox.InnerLeftContent>
+          </TextBox>
+        </Grid>
+
+        <!-- Presets -->
+        <WrapPanel x:Name="TourPresets" DockPanel.Dock="Top" Margin="0,0,0,6">
+          <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="0,0,10,6">
+            <c:Icon Kind="bolt" Size="14" TextElement.Foreground="{DynamicResource AccentBrush}" />
+            <TextBlock Text="PRESETS" Classes="eyebrow" VerticalAlignment="Center" />
+          </StackPanel>
+          <ItemsControl ItemsSource="{Binding QuickPresets}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="presets:Preset">
+                <Button Classes="preset" Content="{Binding Name}" ToolTip.Tip="{Binding Description}"
+                        Command="{Binding #Root.((vm:BrowserViewModel)DataContext).ApplyPresetCommand}"
+                        CommandParameter="{Binding}" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <Button Classes="preset" IsVisible="{Binding HasOtherPresets}">
+            <StackPanel Orientation="Horizontal" Spacing="5"><TextBlock Text="More" /><c:Icon Kind="chevron" Size="13" /></StackPanel>
+            <Button.Flyout>
+              <Flyout Placement="BottomEdgeAlignedLeft">
+                <ItemsControl ItemsSource="{Binding OtherPresets}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="presets:Preset">
+                      <Button Classes="ghost" Content="{Binding Name}" ToolTip.Tip="{Binding Description}" HorizontalAlignment="Stretch"
+                              Margin="0,1"
+                              Command="{Binding #Root.((vm:BrowserViewModel)DataContext).ApplyPresetCommand}"
+                              CommandParameter="{Binding}" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </Flyout>
+            </Button.Flyout>
+          </Button>
+        </WrapPanel>
+
+        <!-- Advanced search -->
+        <Border x:Name="FilterPanel" DockPanel.Dock="Top" Classes="inset" Margin="0,0,0,10" IsVisible="{Binding ShowFilters}">
+          <StackPanel Spacing="6">
+            <ItemsControl ItemsSource="{Binding Filters}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:FilterRowViewModel">
+                  <!-- Wraps onto a second line when the panel is too narrow for a whole row (e.g. "between … and …"). -->
+                  <WrapPanel ItemSpacing="6" LineSpacing="6" Margin="0,2">
+                    <ComboBox ItemsSource="{Binding Categories}" SelectedItem="{Binding SelectedCategory}" Width="130" />
+                    <ComboBox ItemsSource="{Binding CategoryProperties}" SelectedItem="{Binding SelectedProperty}" Width="170">
+                      <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="model:PropertyDef"><TextBlock Text="{Binding Label}" /></DataTemplate>
+                      </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <ComboBox ItemsSource="{Binding Ops}" SelectedItem="{Binding Op}" Width="120" IsVisible="{Binding HasOp}" />
+                    <ComboBox ItemsSource="{Binding ChoiceOps}" SelectedItem="{Binding ChoiceOp}" Width="85" IsVisible="{Binding IsChoice}" />
+                    <ComboBox ItemsSource="{Binding PositionOps}" SelectedItem="{Binding PositionOp}" Width="120" IsVisible="{Binding IsPosition}" />
+                    <ComboBox ItemsSource="{Binding ValueChoices}" SelectedItem="{Binding SelectedValueChoice}" Width="140" IsVisible="{Binding HasValueChoices}" />
+                    <TextBox Text="{Binding Value}" Watermark="{Binding Hint}" Width="130" IsVisible="{Binding NeedsValue}" />
+                    <TextBlock Text="and" VerticalAlignment="Center" IsVisible="{Binding NeedsSecondValue}" />
+                    <TextBox Text="{Binding Value2}" Watermark="{Binding Hint}" Width="130" IsVisible="{Binding NeedsSecondValue}" />
+                    <Button Classes="icon ghost" ToolTip.Tip="Remove this condition"
+                            Command="{Binding #Root.((vm:BrowserViewModel)DataContext).RemoveFilterCommand}"
+                            CommandParameter="{Binding}">
+                      <c:Icon Kind="close" Size="14" />
+                    </Button>
+                  </WrapPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <Button Command="{Binding AddFilterCommand}">
+                <StackPanel Orientation="Horizontal" Spacing="6"><c:Icon Kind="plus" Size="14" /><TextBlock Text="Add condition" /></StackPanel>
+              </Button>
+              <Button Classes="accent" Command="{Binding SearchCommand}" IsDefault="True">
+                <StackPanel Orientation="Horizontal" Spacing="6"><c:Icon Kind="search" Size="14" /><TextBlock Text="Search" /></StackPanel>
+              </Button>
+              <Button Classes="ghost" Content="Clear" Command="{Binding ClearFiltersCommand}" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
+        <!-- Mass edit -->
+        <Border x:Name="MassPanel" DockPanel.Dock="Top" Classes="inset" Margin="0,0,0,10" IsVisible="{Binding ShowMassEdit}">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <TextBlock Text="For the selected rows:" VerticalAlignment="Center" FontWeight="Medium" />
+            <ComboBox ItemsSource="{Binding EditableProperties}" SelectedItem="{Binding MassProperty}" Width="230">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="model:PropertyDef">
+                  <StackPanel Orientation="Horizontal" Spacing="6"><TextBlock Text="{Binding Label}" /><TextBlock Text="{Binding Category}" Foreground="{DynamicResource MutedBrush}" /></StackPanel>
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+            <ComboBox ItemsSource="{Binding MassOps}" SelectedItem="{Binding MassOp}" Width="160" />
+            <TextBox Text="{Binding MassValue}" Width="140" Watermark="value" />
+            <Button Classes="accent" Command="{Binding ApplyMassEditCommand}"
+                    Content="{Binding SelectedCount, StringFormat='Apply to {0}'}" />
+          </StackPanel>
+        </Border>
+
+        <Panel>
+          <DataGrid x:Name="Grid" ItemsSource="{Binding Rows}" IsReadOnly="True" SelectionMode="Extended"
+                    CanUserReorderColumns="True" CanUserResizeColumns="True" CanUserSortColumns="True"
+                    GridLinesVisibility="Horizontal" HeadersVisibility="Column">
+            <DataGrid.ContextMenu>
+              <ContextMenu>
+                <MenuItem Header="Transfer…" Command="{Binding TransferCommand}" IsVisible="{Binding CanTransfer}">
+                  <MenuItem.Icon><c:Icon Kind="transfer" Size="15" /></MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Header="Release on a free" Command="{Binding ReleaseOnFreeCommand}" />
+                <Separator />
+                <MenuItem Header="Freeze attributes" Command="{Binding FreezeCommand}">
+                  <MenuItem.Icon><c:Icon Kind="snow" Size="15" /></MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Header="Attributes can only go up" Command="{Binding OnlyUpCommand}">
+                  <MenuItem.Icon><c:Icon Kind="up" Size="15" /></MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Header="Remove freeze / only-up" Command="{Binding UnwatchCommand}" />
+                <Separator />
+                <MenuItem Header="Compare the two selected" Command="{Binding CompareCommand}">
+                  <MenuItem.Icon><c:Icon Kind="compare" Size="15" /></MenuItem.Icon>
+                </MenuItem>
+              </ContextMenu>
+            </DataGrid.ContextMenu>
+          </DataGrid>
+
+          <!-- Nothing matched -->
+          <StackPanel IsVisible="{Binding IsEmpty}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10">
+            <c:Mascot Width="110" Height="110" HorizontalAlignment="Center" Opacity="0.9" />
+            <TextBlock Classes="h2" Text="Nothing matches that search" HorizontalAlignment="Center" />
+            <TextBlock Classes="muted" Text="Try a shorter name, or loosen a condition." HorizontalAlignment="Center" />
+          </StackPanel>
+        </Panel>
+      </DockPanel>
+    </Border>
+
+    <GridSplitter Grid.Column="1" Background="Transparent" ResizeDirection="Columns" />
+
+    <Border x:Name="TourEditor" Grid.Column="2" Classes="glass" Padding="0" ClipToBounds="True">
+      <Panel>
+        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10"
+                    IsVisible="{Binding Editor, Converter={x:Static ObjectConverters.IsNull}}">
+          <c:Mascot Width="120" Height="120" HorizontalAlignment="Center" />
+          <TextBlock Classes="h2" Text="Pick someone from the list" HorizontalAlignment="Center" />
+          <TextBlock Classes="muted" Text="Everything about them opens here, ready to edit." HorizontalAlignment="Center" />
+        </StackPanel>
+        <ContentControl x:Name="EditorHost" Content="{Binding Editor}" />
+      </Panel>
+    </Border>
+  </Grid>
+</UserControl>

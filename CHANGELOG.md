@@ -1,5 +1,47 @@
 # Changelog
 
+## v2.0.0 — Dynamic CA + Dynamic PA Standalone Release (2026-12-26)
+
+### Highlights
+- **New Dynamic CA Engine (`ca_v1.0` — Vanilla-Aware Hybrid):** Performance-driven permanent Current Ability (CA) evolution and regression with age curves, playing-time reliability, separate positive/negative annual budgets, fractional carry accumulation, Natural Development Observer, and optional soft Database Balancing (default ON). Never writes directly to the 54 player attributes; FM27 naturally rebalances attributes around the updated CA.
+- **Independent or Coordinated Execution:** Run **Dynamic PA only** (`fmde_v2.2`, frozen and 100% equivalent to v1.2.0), **Dynamic CA only** (`ca_v1.0`), or **Dynamic CA + PA** coordinated on the exact same `T0` snapshot (`1 <= CA <= PA <= 200` strictly enforced).
+- **Unified Development Period Selector:** One shared period selector on Overview (`Monthly`, `Bimonthly`, `Quarterly`, `Semiannual`, `Transfer Windows`, `Mid & End Season`, `Full Season`, plus PA-only multi-season historical & custom date ranges) with clear UI explanation when CA is unavailable for historical multi-season periods.
+- **CA Intensity Profiles:** Low (`0.65`, ±5 CA/yr), Balanced (`1.00`, ±10 CA/yr, default), High (`1.35`, ±15 CA/yr).
+- **Safe Live Writer & Same-Session Undo:** Preflight validation, safe CA/PA write ordering, post-write readback of CA, PA, and all 54 raw attribute bytes, automatic rollback on mid-batch error, persistent per-career state, Transaction History, and verified same-session Undo.
+- **Persistent Native-Newgen Career Identity:** PID-free career fingerprinting ([fmde/career_identity.py](fmde/career_identity.py)) using FM27's verified native newgen flag (`player_made_by_game & 0x08`) — no `UID >= 2,000,000,000` heuristic; fail-closed on ambiguous careers.
+- **Standalone Zero-Dependency Windows Portable App:** Flat `FMAE_v2.0.0/FMAE.exe` layout with no Python, no BepInEx, no game injection, and no background workers.
+- **Full CA/PA UI Parity & Localization:** Equal 3x3 CA/PA KPIs and charts on Overview, unified Players scope & CA/PA filters, Global Analysis `Dynamic CA` sub-view, 5 CA columns in Player Discovery, 4-tab Player Evolution Insights, Reports, and 100% 3-language parity across Turkish, English, and Simplified Chinese.
+- **New Slogan:** **Performance Shapes Ability / Performans Yeteneği Şekillendirir / 表现塑造能力**.
+
+## v2.0.0-rc.4 — Standalone Manual Evolution Architecture & Final Release Candidate
+
+- **Standalone Manual Architecture:** Removed BepInEx automation (`Automation` tab, `AlantorEvolutionBridge`, `FMAE_Worker`, IPC, and scheduler — archived on branch `archive/fmae-ca-04-automation`). FMAE v2.0.0 runs as a pure, zero-dependency standalone Windows portable application (`FMAE.exe`).
+- **Unified Development Period Selector:** Consolidated Overview period selection into a single shared dropdown (`Monthly`, `Bimonthly`, `Quarterly`, `Semiannual`, `Transfer Windows`, `Mid & End Season`, `Full Season`, plus PA-only multi-season historical & custom date ranges) cleanly mapped to both `ca_v1.0` and `fmde_v2.2` with clear UI explanation when CA is unavailable for historical multi-season periods.
+- **Persistent Native-Newgen Career Identity:** Added PID-free persistent career fingerprinting ([fmde/career_identity.py](fmde/career_identity.py)) using FM27's verified native newgen flag (`player_made_by_game & 0x08`) without any `UID >= 2,000,000,000` heuristic, preserving CA annual budgets, Observer baselines, and duplicate-period protection across FM27 restarts, Save As, and old-save reloads (fail-closed on ambiguous careers).
+- **New Slogan:** Updated across UI, TR/EN/zh-CN locales, and docs to **Performance Shapes Ability / Performans Yeteneği Şekillendirir / 表现塑造能力**.
+- **Unchanged Algorithms:** `ca_v1.0` (Dynamic CA) and `fmde_v2.2` (Frozen Dynamic PA) remain mathematically untouched.
+
+## v2.0.0-rc.3 — Final UI Consistency, CA/PA Parity & Release Readiness
+
+- **Unified CA/PA Parity Across All Tabs:** Equal 3x3 CA & PA summary KPI grids and dual distribution charts on Overview; unified Players scope bar (fixing the PA-only vs CA+PA count mismatch); explicit `PA Apps / PA Mins / PA Rat. / PA Status` vs `CA Mins / CA Rat. / CA Status` columns; CA/PA engine filters; dedicated `Dynamic CA` sub-view in Global Analysis with localized DB balancing and nested Elite CA note; 5 CA columns in Player Discovery; 4-tab Player Evolution Insights with friendly period & CA reason translations; 3-section Settings tab; Markdown-rendered About/Credits with accurate v2.0.0 CA+PA description; localized transaction statuses and PE-verified Bridge semantic version detection.
+
+## v2.0.0-rc.1 — Dynamic CA, Coordinated CA+PA & Optional BepInEx Automation
+
+### Dynamic CA Engine (`Option C — Vanilla-Aware Hybrid`)
+- **Three Modes in One App:** Run **Dynamic PA only** (default for migrating v1.2.0 users), **Dynamic CA only**, or **Dynamic CA + PA** coordinated on the exact same `T0` snapshot (`CA <= PA` strictly enforced, PA never artificially raised for CA).
+- **Three Intensity Profiles:** Low (`0.65`, ±5 CA/year), Balanced (`1.00`, ±10 CA/year, default), High (`1.35`, ±15 CA/year) with separate positive/negative annual budgets, fractional carry accumulation, Observer separation, and optional soft Database Balancing (default ON).
+- **8 Update Periods:** Monthly, Bi-Monthly, Quarterly, Semi-Annual, Transfer Windows, Mid & End of Season, End of Season, and Manual.
+- **Safe Live Writer & Same-Session Undo:** `SafeLiveCAWriter` with preflight validation, safe per-player write ordering, post-write readback of CA, PA, and all 54 raw attribute bytes (attributes are never directly written), automatic rollback on mid-batch or state-persist errors, persistent per-career state (`CAStateStore`), transaction history (`CATransactionJournal`), and verified same-session Undo.
+- **SaveReader Improvements:** Removed the legacy `UID >= 2,000,000,000` newgen heuristic (`newgen_status = "UNKNOWN"` on disk, native `player_made_by_game & 0x08` bit on live memory) and made `league_tables()` resilient to `fmsave` `ReaderCheckError` on Day-1 saves (`468,146` players verified).
+
+### Optional BepInEx Automatic Evolution (`AlantorEvolutionBridge` + `FMAE_Worker`)
+- **Three Operation Modes:** Manual (default — automatic live writing is OFF on first install), Auto Preview (user approval required), and Fully Automatic (requires safe game state + SHA-256 verified pre-operation `.fm` backup).
+- **Independent CA & PA Schedules:** Configure separate automatic periods for CA and PA; shared cross-process lock prevents manual/auto collisions and duplicate-period rewards.
+- **One-Click GUI Bridge Setup:** Auto-detects FM27 install folder, shows BepInEx & Bridge status, and installs/updates/removes `AlantorEvolutionBridge.dll` without PowerShell or terminal while keeping **AlantorMatchVision (AMV)** and BepInEx completely independent.
+- **Headless Worker Lifecycle:** Auto-starts with FM27 when automation is enabled (`~42 MB` RAM), communicates via local Windows Named Pipe, and exits cleanly when FM27 closes.
+- **Localization:** Complete 653-key parity across **Turkish**, **English**, and **Simplified Chinese**.
+- **Unchanged PA Core:** `fmde_v2.2` PA algorithm remains strictly frozen and 100% equivalent in PA-only mode.
+
 ## v1.2.0 — Evolution & Discovery (release candidate)
 
 - Filter players by multiple criteria, drill down from Global Analysis and confirm bulk exclusions. Compare current, proposed and effective PA.

@@ -55,6 +55,8 @@ class PlayerRecord:
     current_comp_name: str | None = None
     current_comp_nation_uid: int | None = None
     current_comp_nation_name: str | None = None
+    # Verified newgen classification: "REAL" | "NEWGEN" (live player_made_by_game bit) | "UNKNOWN" (disk save)
+    newgen_status: str = "UNKNOWN"
 
 
 @dataclass(frozen=True, slots=True)

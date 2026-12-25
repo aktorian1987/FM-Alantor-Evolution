@@ -1,0 +1,22 @@
+[package]
+name = "fmlibre-core"
+description = "Football Manager specific logic for FMLibreEditor"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+fmlibre-mem.workspace = true
+# BC1, BC3 and BC7 textures of the game's own pictures (see game_pictures.rs).
+bcdec_rs = "0.2.1"
+flate2 = "1"
+# The LZ4 blocks of the game's asset bundles; the safe decoder returns an error on a broken block.
+lz4_flex = { version = "0.14.2", default-features = false, features = ["std", "safe-decode", "checked-decode"] }
+memchr = "2.8.3"
+png = "0.18.1"
+serde.workspace = true
+serde_json.workspace = true
+toml = "1.1.8"
+unicode-normalization = "0.1.26"

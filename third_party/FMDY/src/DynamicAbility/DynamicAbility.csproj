@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <AssemblyName>DynamicAbility.Logic</AssemblyName>
+    <RootNamespace>DynamicAbility</RootNamespace>
+    <Version>0.9.0-beta</Version>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <CheckEolTargetFramework>false</CheckEolTargetFramework>
+    <DebugType>none</DebugType>
+    <!-- FM27 klasörü: dotnet build -c Release -p:GameDir="C:\...\Football Manager 27" -->
+    <GameDir Condition="'$(GameDir)' == ''">C:\Program Files (x86)\Steam\steamapps\common\Football Manager 27</GameDir>
+    <BepInExDir>$(GameDir)/BepInEx</BepInExDir>
+  </PropertyGroup>
+
+  <!-- Oyundan bağımsız kod aynı DLL'e derlenir: kurulacak dosya DynamicAbility.Logic.bin (yükleyici: src/DynamicAbility.Loader -> DynamicAbility.dll). -->
+  <ItemGroup>
+    <Compile Include="../DynamicAbility.Core/**/*.cs" Exclude="../DynamicAbility.Core/bin/**;../DynamicAbility.Core/obj/**" />
+  </ItemGroup>
+
+  <!-- Yalnızca yerel derleme referansları; bu dosyalar BepInEx / Sports Interactive / Unity'ye aittir. -->
+  <ItemGroup>
+    <Reference Include="$(BepInExDir)/core/BepInEx.Core.dll" Private="false" />
+    <Reference Include="$(BepInExDir)/core/BepInEx.Unity.IL2CPP.dll" Private="false" />
+    <Reference Include="$(BepInExDir)/core/Il2CppInterop.Runtime.dll" Private="false" />
+    <Reference Include="$(BepInExDir)/core/Il2CppInterop.Common.dll" Private="false" />
+    <Reference Include="$(BepInExDir)/interop/Il2Cppmscorlib.dll" Private="false" />
+    <Reference Include="$(BepInExDir)/interop/UnityEngine.CoreModule.dll" Private="false" />
+    <Reference Include="$(BepInExDir)/interop/UnityEngine.UIElementsModule.dll" Private="false" />
+    <Reference Include="$(BepInExDir)/interop/UnityEngine.TextCoreTextEngineModule.dll" Private="false" />
+    <Reference Include="$(BepInExDir)/interop/UnityEngine.TextRenderingModule.dll" Private="false" />
+    <Reference Include="$(BepInExDir)/interop/SI.Core.dll" Private="false" />
+    <Reference Include="$(BepInExDir)/interop/SI.Bindable.dll" Private="false" />
+    <Reference Include="$(BepInExDir)/interop/SI.Bindable.Reference.Core.dll" Private="false" />
+    <Reference Include="$(BepInExDir)/interop/SI.Interop.dll" Private="false" />
+    <Reference Include="$(BepInExDir)/interop/FM.UI.dll" Private="false" />
+  </ItemGroup>
+
+</Project>

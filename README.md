@@ -6,24 +6,30 @@
   <img src="assets/alantor_shield.svg" alt="Alantor Shield Logo" width="84">
 </p>
 
-<h1 align="center">FM Alantor Evolution (FMAE) v1.2.0</h1>
+<h1 align="center">FM Alantor Evolution (FMAE) v2.0.0</h1>
 
 <p align="center">
-  <strong>Performance Shapes Potential</strong> &nbsp;•&nbsp; <strong>Performans Potansiyeli Şekillendirir</strong>
+  <strong>Performance Shapes Ability</strong> &nbsp;•&nbsp; <strong>Performans Yeteneği Şekillendirir</strong> &nbsp;•&nbsp; <strong>表现塑造能力</strong>
 </p>
 
 <p align="center">
-  Dynamic player potential evolution for <strong>Football Manager 27</strong>.<br>
-  Free, open-source, offline Windows desktop tool — updates <strong>Potential Ability (PA)</strong> live without touching <strong>CA</strong> or player attributes.
+  Dynamic <strong>CA</strong> &amp; <strong>PA</strong> evolution for <strong>Football Manager 27</strong>.<br>
+  Free, open-source, offline standalone Windows portable application — user-controlled manual evolution with Player Discovery, Evolution Insights, Transaction History, and Safe Undo. No BepInEx or game plugins required.
 </p>
 
 ---
 
-**Evolution & Discovery · v1.2.0 release candidate / sürüm adayı · `fmde_v2.2`**
+**v2.0.0 Stable Release · Dynamic CA (`ca_v1.0`) + Frozen Dynamic PA (`fmde_v2.2`)**
 
-[Candidate notes / Aday sürüm notları](docs/RELEASE_NOTES_v1.2.0.md) · [Translation guide / Çeviri rehberi](docs/TRANSLATION_GUIDE.md)
+See [USER_GUIDE.md](USER_GUIDE.md) (TR / EN / 简体中文), [CHANGELOG.md](CHANGELOG.md), and [RELEASE_NOTES.md](RELEASE_NOTES.md).
 
-Includes **Global Analysis**, **Playing Time Reliability**, **Historical Injury Coverage Protection**, and **Gain-First Protective PA Balance**. See [USER_GUIDE_EN.md](USER_GUIDE_EN.md) / [USER_GUIDE_TR.md](USER_GUIDE_TR.md).
+## What's New in v2.0.0
+- **Standalone Manual Evolution Architecture:** Zero BepInEx, zero in-game plugins, zero background workers — launch `FMAE.exe` whenever you want, choose your engines and development period, review every proposed change, and apply with explicit confirmation.
+- **Dynamic CA + Dynamic PA + Coordinated CA+PA:** Run **Dynamic PA only**, **Dynamic CA only**, or **Dynamic CA + PA** together on the same `T0` snapshot. Attributes (54 raw bytes) are never directly written — FM27 naturally rebalances attributes around the updated CA.
+- **Unified Development Period Selector:** One shared period selector (`Monthly`, `Bimonthly`, `Quarterly`, `Semiannual`, `Transfer Windows`, `Mid & End Season`, `Full Season`, plus PA-only multi-season & custom date ranges) cleanly mapped to both engines without altering CA or PA algorithms.
+- **Persistent Native-Newgen Career Identity:** PID-free career fingerprinting using FM27's verified native newgen flag preserves CA annual budgets, Observer baselines, and duplicate-period protection across FM27 restarts, Save As, and old-save reloads.
+- **Safe Live Writer & Same-Session Undo:** Preflight verification, readback of CA/PA/54 attribute bytes, automatic rollback, persistent Transaction History, and verified same-session Undo.
+- **Zero Python Required:** Portable Windows x64 package — extract anywhere and run `FMAE.exe`.
 
 ## English Overview
 
@@ -103,35 +109,16 @@ Detaylı Türkçe kılavuz: [USER_GUIDE_TR.md](USER_GUIDE_TR.md)
 
 ## Screenshots / Ekran Görüntüleri
 
+Earlier interface with masked identities and simulated connection. / Önceki arayüzden, kimlikleri maskelenmiş örnekler.
+
 ### Overview / Genel Bakış
-![Overview / Genel Bakış](docs/screenshots/fmae_overview.png)
+![Overview](docs/screenshots/fmae_overview.png)
 
-### Players and filters / Oyuncular ve filtreler
-![Players and filters / Oyuncular ve filtreler](docs/screenshots/fmae_players.png)
-
-### Global Analysis / Global Analiz
-![Global Analysis / Global Analiz](docs/screenshots/fmae_global_analysis.png)
-
-### Player Discovery / Oyuncu Keşfi
-![Player Discovery / Oyuncu Keşfi](docs/screenshots/fmae_player_discovery.png)
-
-### Insights overview / Gelişim özeti
-![Insights overview / Gelişim özeti](docs/screenshots/fmae_insights_overview.png)
-
-### Mechanisms / Mekanizmalar
-![Mechanisms / Mekanizmalar](docs/screenshots/fmae_insights_mechanisms.png)
-
-### Season history / Sezon geçmişi
-![Season history / Sezon geçmişi](docs/screenshots/fmae_insights_season_history.png)
+### Players Table & Breakdown / Oyuncular Tablosu
+![Players](docs/screenshots/fmae_players.png)
 
 ### Reports / Raporlar
-![Reports / Raporlar](docs/screenshots/fmae_reports.png)
-
-### Simplified Chinese / Basitleştirilmiş Çince
-![Simplified Chinese / Basitleştirilmiş Çince](docs/screenshots/fmae_chinese_ui.png)
-
-### Turkish / Türkçe
-![Turkish / Türkçe](docs/screenshots/fmae_turkish_ui.png)
+![Reports](docs/screenshots/fmae_reports.png)
 
 ---
 

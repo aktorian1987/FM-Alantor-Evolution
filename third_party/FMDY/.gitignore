@@ -1,0 +1,19 @@
+# Build output
+bin/
+obj/
+dist/
+Uygulama/
+*.user
+.vs/
+
+# Internal notes and test data (not published)
+DEVIR.md
+DENETIM-*.md
+YAYIN-RAPORU.md
+ARAYUZ-FIKIRLERI.md
+ornek-*
+Lig
+*.zip
+
+# Promo working files (the published images are in docs/images)
+Tanitim/

@@ -298,8 +298,35 @@ class LiveGameDataProvider:
         if self.companion_save_path and self.companion_save_path.is_file():
             return OfflineSaveDataProvider(self.companion_save_path).resolve_career_identity()
         st = self.last_status or self.probe_status()
-        sig = f"live|{st.profile.name if st.profile else 'unknown'}|{st.player_count}|{st.game_ui_loads}"
-        cid = "career_live_" + hashlib.sha256(sig.encode("utf-8")).hexdigest()[:12]
+        prof_name = st.profile.name if st.profile else "unknown"
+        try:
+            from fmde.career_identity import (
+                CareerFingerprintRegistry,
+                default_fmae_data_dir,
+                sample_live_native_newgen_anchors,
+            )
+
+            anchors = sample_live_native_newgen_anchors(self.reader, st)
+            reg = CareerFingerprintRegistry(default_fmae_data_dir() / "career_registry.json")
+            res = reg.resolve_or_register(
+                anchors,
+                profile_name=prof_name,
+                game_date_iso=st.game_date.isoformat() if st.game_date else None,
+            )
+            return CareerIdentity(
+                career_id=res.career_id,
+                source=res.source,
+                manager_staff_uid=None,
+                manager_name=None,
+                managed_club_name=None,
+                game="FM27",
+                db_version=prof_name,
+                confidence=res.confidence,
+            )
+        except Exception:
+            pass
+        sig = f"live|{prof_name}|{st.game_date.isoformat() if st.game_date else 'unknown'}"
+        cid = "career_unverified_" + hashlib.sha256(sig.encode("utf-8")).hexdigest()[:12]
         return CareerIdentity(
             career_id=cid,
             source="live_session_signature",

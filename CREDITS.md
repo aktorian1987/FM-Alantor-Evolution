@@ -1,8 +1,8 @@
 # Credits & Attributions — FM Alantor Evolution (FMAE)
 
-**Project:** FM Alantor Evolution (FMAE) v1.2.0 — Evolution & Discovery (release candidate)
+**Project:** FM Alantor Evolution (FMAE) v2.0.0  
 **Developer:** Cem Alantor  
-**Slogan:** Performance Shapes Potential / Performans Potansiyeli Şekillendirir  
+**Slogan:** Performance Shapes Ability / Performans Yeteneği Şekillendirir / 表现塑造能力  
 **License:** GNU General Public License v3.0 (GPL-3.0)
 
 ---

@@ -1,0 +1,210 @@
+test,determination,leadership,ambition,loyalty,pressure,professionalism,sportsmanship,temperament,age,newgen,favourite_club_level,personality_in_game,player_type
+basis,12,12,12,12,12,12,12,12,16,1,100,Balanced,newgen
+t1,18,12,12,12,12,12,12,12,16,1,100,Driven,newgen
+t2,18,12,11,12,12,12,12,12,16,1,100,Determined,newgen
+t3,12,12,6,12,12,12,12,12,16,1,100,Balanced,newgen
+t4,12,12,5,12,12,12,12,12,16,1,100,Unambitious,newgen
+t5,12,12,12,12,12,12,5,12,16,1,100,Balanced,newgen
+t6,12,12,12,12,12,12,4,12,16,1,100,Realist,newgen
+t7,12,12,16,6,12,12,12,12,16,1,100,Fickle,newgen
+t8,12,12,16,7,12,12,12,12,16,1,100,Ambitious,newgen
+t9,12,12,16,4,12,12,12,12,16,1,100,Fickle,newgen
+t10,12,12,16,3,12,12,12,12,16,1,100,Mercenary,newgen
+t11,12,12,16,10,12,12,12,12,16,1,100,Fairly Ambitious,newgen
+t12,12,12,16,9,12,12,12,12,16,1,100,Ambitious,newgen
+t13,15,12,12,12,15,15,12,12,16,1,100,Spirited,newgen
+t14,15,12,12,12,14,15,12,12,16,1,100,Resolute,newgen
+t15,15,12,12,12,17,15,12,12,16,1,100,Resilient,newgen
+t16,15,12,12,12,16,15,12,12,16,1,100,Spirited,newgen
+t17,16,12,15,15,15,15,15,16,16,1,100,Model Citizen,newgen
+t18,16,12,15,15,15,15,15,15,16,1,100,Model Citizen,newgen
+t19,15,12,15,15,15,15,15,15,16,1,100,Model Citizen,newgen
+t20,15,12,10,15,15,15,15,15,16,1,100,Light-Hearted,newgen
+t21,15,12,14,15,15,15,15,15,16,1,100,Model Citizen,newgen
+t22,15,12,12,15,15,15,15,15,16,1,100,Model Citizen,newgen
+t23,15,12,11,15,15,15,15,15,16,1,100,Light-Hearted,newgen
+t24,12,12,12,12,12,18,12,12,16,1,100,Professional,newgen
+t25,12,12,12,12,12,20,12,12,16,1,100,Professional,newgen
+t26,19,17,12,12,12,20,12,12,16,1,100,Professional,newgen
+r2_1,12,18,12,12,12,12,12,12,16,1,100,Balanced,newgen
+r2_2,15,12,12,12,12,12,12,12,16,1,100,Fairly Determined,newgen
+r2_3,14,12,12,12,12,12,12,12,16,1,100,Balanced,newgen
+r2_4,12,12,12,12,12,15,12,12,16,1,100,Fairly Professional,newgen
+r2_5,12,12,12,12,12,14,12,12,16,1,100,Balanced,newgen
+r2_6,12,12,15,12,12,12,12,12,16,1,100,Fairly Ambitious,newgen
+r2_7,12,12,18,7,12,12,12,12,16,1,100,Ambitious,newgen
+r2_8,12,12,18,12,12,12,12,12,16,1,100,Fairly Ambitious,newgen
+r2_9,12,12,12,15,12,12,12,12,16,1,100,Fairly Loyal,newgen
+r2_10,12,12,12,18,12,12,12,12,16,1,100,Fairly Loyal,newgen
+r2_11,12,12,8,18,12,12,12,12,16,1,100,Fairly Loyal,newgen
+r2_12,12,12,5,18,12,12,12,12,16,1,100,Unambitious,newgen
+r2_13,12,12,8,20,12,12,12,12,16,1,100,Fairly Loyal,newgen
+r2_14,12,12,20,7,12,12,12,12,16,1,100,Very Ambitious,newgen
+r2_15,12,12,12,12,12,12,15,12,16,1,100,Fairly Sporting,newgen
+r2_16,12,12,12,12,12,12,18,12,16,1,100,Fairly Sporting,newgen
+r2_17,9,12,12,12,12,12,18,12,16,1,100,Sporting,newgen
+r2_18,12,12,19,7,12,12,12,12,16,1,100,Ambitious,newgen
+r2_19,9,12,12,12,12,12,20,12,16,1,100,Honest,newgen
+r2_20,10,12,12,12,12,12,18,12,16,1,100,Fairly Sporting,newgen
+r2_21,12,12,12,12,12,12,12,6,16,1,100,Balanced,newgen
+r2_22,12,12,12,12,12,12,12,4,16,1,100,Balanced,newgen
+r2_23,12,12,12,12,12,12,12,3,16,1,100,Balanced,newgen
+r2_24,12,12,12,12,12,5,12,12,16,1,100,Balanced,newgen
+r2_25,12,12,12,12,12,9,12,3,16,1,100,Temperamental,newgen
+r2_26,12,12,12,12,12,3,12,12,16,1,100,Balanced,newgen
+r2_27,9,12,12,12,12,3,12,12,16,1,100,Casual,newgen
+r2_28,9,12,12,12,12,1,12,12,16,1,100,Slack,newgen
+r2_29,12,12,12,12,12,11,12,3,16,1,100,Balanced,newgen
+r2_30,12,12,12,12,12,11,12,4,16,1,100,Balanced,newgen
+r2_31,12,12,12,12,12,10,12,3,16,1,100,Temperamental,newgen
+r2_32,12,12,12,12,12,9,12,4,16,1,100,Temperamental,newgen
+r2_33,9,12,12,12,12,2,12,12,16,1,100,Casual,newgen
+r2_34,9,12,12,12,12,4,12,12,16,1,100,Casual,newgen
+r2_35,10,12,12,12,12,3,12,12,16,1,100,Balanced,newgen
+r2_36,12,12,12,12,12,9,12,5,16,1,100,Balanced,newgen
+r2_37,9,12,12,12,12,5,12,12,16,1,100,Balanced,newgen
+r2_38,9,12,12,12,3,12,12,12,16,1,100,Low Self-Belief,newgen
+r2_39,12,12,12,12,3,12,12,12,16,1,100,Balanced,newgen
+r2_40,9,12,12,12,1,12,12,12,16,1,100,Spineless,newgen
+r2_41,9,12,12,12,5,12,12,12,16,1,100,Balanced,newgen
+r2_42,9,12,12,12,4,12,12,12,16,1,100,Balanced,newgen
+r2_43,9,12,12,12,2,12,12,12,16,1,100,Low Self-Belief,newgen
+r2_44,3,12,12,12,12,12,12,12,16,1,100,Balanced,newgen
+r2_45,1,12,12,12,12,12,12,12,16,1,100,Balanced,newgen
+r2_46,1,12,9,12,12,12,12,12,16,1,100,Easily Discouraged,newgen
+r2_47,3,12,9,12,12,12,12,12,16,1,100,Low Determination,newgen
+r2_48,6,12,9,12,12,12,12,12,16,1,100,Balanced,newgen
+r2_49,2,12,9,12,12,12,12,12,16,1,100,Low Determination,newgen
+r2_50,5,12,9,12,12,12,12,12,16,1,100,Low Determination,newgen
+r2_51,3,12,10,12,12,12,12,12,16,1,100,Balanced,newgen
+r2_52,15,12,12,12,12,12,4,12,16,1,100,Realist,newgen
+r2_53,15,12,12,12,18,12,12,12,16,1,100,Resilient,newgen
+r2_54,15,12,15,12,12,15,12,9,16,1,100,Perfectionist,newgen
+r2_55,15,12,15,12,12,15,12,10,16,1,100,Resolute,newgen
+r2_56,15,12,12,12,20,12,12,12,16,1,100,Iron Willed,newgen
+r2_57,12,12,12,12,12,12,1,12,16,1,100,Unsporting,newgen
+r2_58,12,12,12,12,12,12,2,12,16,1,100,Realist,newgen
+r2_59,15,12,12,12,19,12,12,12,16,1,100,Resilient,newgen
+r2_60,12,12,12,12,15,9,12,12,16,1,100,Jovial,newgen
+r2_61,12,12,12,12,15,10,12,12,16,1,100,Jovial,newgen
+r2_62,12,12,12,12,15,12,12,12,16,1,100,Spirited,newgen
+r2_63,12,12,12,12,15,12,15,12,16,1,100,Light-Hearted,newgen
+r2_64,12,18,12,12,12,12,12,12,26,1,100,Balanced,newgen
+r2_65,12,20,12,12,12,12,12,12,26,1,100,Leader,newgen
+r2_66,12,12,12,12,12,18,12,12,26,1,100,Professional,newgen
+r2_67,12,12,12,12,12,20,12,12,26,1,100,Model Professional,newgen
+r2_68,12,19,12,12,12,12,12,12,26,1,100,Leader,newgen
+r2_69,18,20,12,12,12,12,12,12,26,1,100,Leader,newgen
+r2_70,20,20,12,12,12,12,12,12,26,1,100,Born Leader,newgen
+r2_71,12,20,12,12,12,12,18,18,26,1,100,Charismatic Leader,newgen
+r2_72,12,12,12,12,12,19,12,12,26,1,100,Professional,newgen
+r2_73,12,12,12,12,12,20,12,12,22,1,100,Professional,newgen
+r2_74,12,20,12,12,12,12,12,12,22,1,100,Balanced,newgen
+r2_75,12,20,12,12,12,12,12,12,23,1,100,Leader,newgen
+r2_76,12,12,12,12,12,20,12,12,23,1,100,Model Professional,newgen
+r2_77,19,20,12,12,12,12,12,12,23,1,100,Leader,newgen
+r2_78,12,20,12,12,12,12,17,17,23,1,100,Leader,newgen
+r2_79,9,12,12,12,12,12,19,12,23,1,100,Sporting,newgen
+r2_80,12,20,12,12,12,12,18,17,23,1,100,Leader,newgen
+r2_81,12,20,12,12,12,12,17,18,23,1,100,Leader,newgen
+r3_1,14,12,14,12,12,14,12,9,16,1,100,Perfectionist,newgen
+r3_2,13,12,14,12,12,14,12,9,16,1,100,Balanced,newgen
+r3_3,14,12,13,12,12,14,12,9,16,1,100,Balanced,newgen
+r3_4,14,12,14,12,12,13,12,9,16,1,100,Balanced,newgen
+r3_5,10,12,12,12,12,12,4,12,16,1,100,Balanced,newgen
+r3_6,11,12,12,12,12,12,4,12,16,1,100,Realist,newgen
+r3_7,10,12,12,12,12,12,1,12,16,1,100,Balanced,newgen
+r3_8,12,12,5,10,12,12,12,12,16,1,100,Balanced,newgen
+r3_9,12,12,5,11,12,12,12,12,16,1,100,Unambitious,newgen
+r3_10,15,20,15,12,12,15,12,9,23,1,100,Perfectionist,newgen
+r3_11,15,20,12,15,15,15,15,15,23,1,100,Model Citizen,newgen
+r3_12,15,12,12,15,15,20,15,15,23,1,100,Model Citizen,newgen
+r3_13,12,20,12,12,12,20,12,12,23,1,100,Leader,newgen
+r3_14,12,20,12,12,12,18,12,12,23,1,100,Leader,newgen
+r3_15,18,20,12,12,12,12,12,12,23,1,100,Leader,newgen
+r3_16,12,20,16,3,12,12,12,12,23,1,100,Leader,newgen
+r3_17,12,20,12,12,12,12,4,12,23,1,100,Leader,newgen
+r3_18,15,12,12,12,17,12,15,12,23,1,100,Resilient,newgen
+r4_1,12,12,6,20,12,12,12,12,16,1,100,Devoted,newgen
+r4_2,12,12,7,20,12,12,12,12,16,1,100,Devoted,newgen
+r4_3,12,12,6,18,12,12,12,12,16,1,100,Loyal,newgen
+r4_4,12,12,6,15,12,12,12,12,16,1,100,Fairly Loyal,newgen
+r4_5,12,12,7,18,12,12,12,12,16,1,100,Loyal,newgen
+r4_6,12,12,7,19,12,12,12,12,16,1,100,Loyal,newgen
+r4_7,12,12,7,17,12,12,12,12,16,1,100,Fairly Loyal,newgen
+r4_8,12,12,5,20,12,12,12,12,16,1,100,Unambitious,newgen
+r4_9,18,12,6,20,12,12,12,12,16,1,100,Determined,newgen
+r4_10,6,12,6,20,12,12,12,12,16,1,100,Devoted,newgen
+r4_11,15,12,6,20,12,12,12,12,16,1,100,Devoted,newgen
+r4_12,3,12,6,20,12,12,12,12,16,1,100,Low Determination,newgen
+r4_13,12,12,6,20,12,12,12,12,16,1,0,Very Loyal,newgen
+r4_14,12,12,6,18,12,12,12,12,16,1,100,Loyal,newgen
+r4_15,9,12,12,12,15,10,12,12,16,1,100,Jovial,newgen
+r4_16,9,12,12,12,15,12,12,12,16,1,100,Spirited,newgen
+r4_17,9,12,12,12,15,10,4,12,16,1,100,Jovial,newgen
+r4_18,9,12,12,12,15,12,4,12,16,1,100,Spirited,newgen
+r4_19,9,12,8,12,17,10,2,6,16,1,100,Balanced,newgen
+r4_20,9,12,8,12,17,10,4,6,16,1,100,Balanced,newgen
+r4_21,9,12,8,12,17,10,2,12,16,1,100,Jovial,newgen
+r4_22,9,12,8,12,17,10,12,10,16,1,100,Jovial,newgen
+r4_23,9,12,8,12,17,10,12,9,16,1,100,Balanced,newgen
+r4_24,9,12,8,12,17,12,12,9,16,1,100,Balanced,newgen
+r4_25,9,12,8,12,17,12,15,9,16,1,100,Fairly Sporting,newgen
+r4_26,15,12,8,12,17,12,12,9,16,1,100,Resilient,newgen
+r4_27,16,13,14,12,12,8,4,5,16,1,100,Realist,newgen
+r4_28,15,14,13,12,13,11,2,11,16,1,100,Realist,newgen
+n_1,15,14,16,3,13,11,2,11,21,0,0,Ambitious,database player
+n_2,15,14,3,12,13,11,2,11,21,0,0,Fairly Determined,database player
+n_3,15,14,12,12,13,9,2,3,21,0,0,Fairly Determined,database player
+n_4,9,14,12,12,13,3,2,11,21,0,0,Balanced,database player
+n_5,3,14,9,12,13,11,2,11,21,0,0,Balanced,database player
+n_6,9,14,12,12,2,11,2,11,21,0,0,Balanced,database player
+n_7,15,14,12,12,13,11,1,11,21,0,0,Fairly Determined,database player
+n_slack,9,14,13,12,13,1,2,11,21,0,0,Balanced,database player
+n_spineless,9,14,13,12,1,11,2,11,21,0,0,Balanced,database player
+n_easilydisc,1,14,9,12,13,11,2,11,21,0,0,Balanced,database player
+r5_01,1,12,6,20,1,17,20,1,16,1,100,Honest,newgen
+r5_02,1,7,7,20,1,17,18,9,16,1,100,Sporting,newgen
+r5_03,18,12,20,3,20,11,1,2,16,1,100,Driven,newgen
+r5_04,18,3,4,18,20,16,1,15,16,1,100,Determined,newgen
+r5_05,7,15,20,3,18,1,20,14,16,1,100,Slack,newgen
+r5_06,1,2,20,1,1,1,4,2,16,1,100,Temperamental,newgen
+r5_07,1,11,7,20,3,15,14,19,16,1,100,Easily Discouraged,newgen
+r5_08,5,4,20,1,17,2,19,15,16,1,100,Casual,newgen
+r5_09,2,19,7,20,3,15,16,20,16,1,100,Low Determination,newgen
+r5_10,1,7,7,20,17,15,20,20,16,1,100,Honest,newgen
+r5_11,1,4,7,20,1,15,11,4,16,1,100,Easily Discouraged,newgen
+r5_12,5,12,7,20,1,15,12,17,16,1,100,Low Determination,newgen
+r5_13,1,11,6,20,20,17,19,17,16,1,100,Sporting,newgen
+r5_14,16,17,7,20,20,2,4,14,16,1,100,Realist,newgen
+r5_15,15,5,4,20,20,16,3,16,16,1,100,Unambitious,newgen
+r5_16,9,6,6,20,1,16,10,19,16,1,100,Devoted,newgen
+r5_17,15,14,20,6,20,7,1,18,16,1,100,Fickle,newgen
+r5_18,16,10,6,19,16,17,16,10,16,1,100,Loyal,newgen
+r5_19,4,11,17,7,15,16,20,15,16,1,100,Ambitious,newgen
+r5_20,4,15,16,18,2,16,15,3,16,1,100,Low Self-Belief,newgen
+r5_21,1,10,3,11,12,11,20,20,16,1,100,Unambitious,newgen
+r5_22,17,18,16,9,18,10,1,10,16,1,100,Ambitious,newgen
+r5_23,15,2,6,20,19,12,5,2,16,1,100,Devoted,newgen
+r5_24,15,7,7,20,20,1,14,9,16,1,100,Devoted,newgen
+r5_25,18,10,19,17,15,5,16,1,16,1,100,Temperamental,newgen
+r5_26,15,10,15,15,16,8,10,12,16,1,100,Jovial,newgen
+r5_27,12,10,3,12,10,12,1,12,16,1,100,Unambitious,newgen
+r5_28,15,10,6,18,20,12,10,12,16,1,100,Loyal,newgen
+r5_29,9,10,6,18,1,12,10,12,16,1,100,Loyal,newgen
+r5_30,3,20,12,7,20,1,11,2,23,1,100,Temperamental,newgen
+r5_31,3,19,4,3,20,1,20,15,23,1,100,Leader,newgen
+r5_32,20,20,12,15,15,15,18,18,23,1,100,Model Citizen,newgen
+r5_33,20,20,12,15,15,14,18,18,23,1,100,Born Leader,newgen
+r5_34,20,20,14,15,15,14,18,9,23,1,100,Perfectionist,newgen
+r5_35,20,20,10,15,15,5,18,2,23,1,100,Temperamental,newgen
+r6_fav1,12,12,6,20,12,12,12,12,16,1,1,Very Loyal,newgen
+r6_fav50,12,12,6,20,12,12,12,12,16,1,50,Very Loyal,newgen
+r6_fav75,12,12,6,20,12,12,12,12,16,1,75,Very Loyal,newgen
+r6_fav90,12,12,6,20,12,12,12,12,16,1,90,Very Loyal,newgen
+r6_fav95,12,12,6,20,12,12,12,12,16,1,95,Very Loyal,newgen
+r6_fav99,12,12,6,20,12,12,12,12,16,1,99,Very Loyal,newgen
+n_8,12,14,3,18,13,11,2,11,21,0,0,Loyal,database player
+n_9,12,14,3,20,13,11,2,11,21,0,0,Very Loyal,database player
+n_10,12,14,1,18,13,11,2,11,21,0,0,Loyal,database player
+n_11,12,14,8,18,13,11,2,11,21,0,0,Fairly Loyal,database player

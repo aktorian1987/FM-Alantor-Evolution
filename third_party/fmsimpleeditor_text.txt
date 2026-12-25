@@ -1,0 +1,99 @@
+﻿Free FM27 and FM26 save editor | FM Simple Editor
+Skip to content
+FM Simple Editor
+FM27 editor
+Features
+Installation & guide
+FAQ
+Download ↗
+Italiano
+FM27 + FM26 · Free · Windows
+Your editor for
+FM27 and FM26.
+A simple editor for 
+Football Manager 26 and 27
+ saves: find and compare players, explore your squad, find staff and assess renewals. Filter players by tactical role and attributes. Save edits to multiple players and the club balance in one copy. Check injuries and recorded suspensions in the squad.
+Download the latest version 
+ ↗
+Explore FM27 support
+Latest release
+Saves edits to a copy · Free and open source
+Player search
+Squad and tactics
+Staff search and planning
+Comparison and history
+FM27 
++ Football Manager 26
+FM27 · 27.2.0
+Football Manager 27 support
+FM Simple Editor supports FM26 and FM27, including version 27.2.0. Edit player data and the club’s current balance and save your changes to a new file.
+FM27 compatibility and features →
+Player search, editing and comparison.
+Squad, saved tactics and best XI.
+Staff search and renewal planning.
+Saving remains enabled with integrity checks; optional readers may be unavailable.
+Tools for your save
+A clearer view of your squad
+Open a local save and find the information you need, with tools for exploring players and tactics.
+⌕
+Search and filters
+Search by name, club or ID. Filter by age, role, ability, contract, loan status and other squad data.
+✎
+Controlled editing
+Edit attributes, ability, positions and date of birth when available. Save your changes to a new file.
+⇄
+Comparison and reports
+Compare two players and review differences and strengths for a selected position.
+♟
+My squad
+Explore your squad and staff; find candidates for positions and roles from saved tactics.
+⌁
+Attribute history
+View multiple attributes over time and CA on a 1–200 scale from compared saves, with actual dates and changes.
+◉
+In-game preview
+View attributes on the game’s 1–20 scale, positional familiarity and estimated stars.
+⌕
+Find staff
+Search by job or training category. Compare attributes and estimated stars, with interest and U20/U18 destination filters.
+▣
+Plan renewals
+Filter contracts by expiry, job and squad. Compare alternatives with youth-team priority, CA/PA and multi-column sorting.
+↗
+Prospects and future Best XI
+Compare current ability with estimated growth for your tactics. Explore a future Best XI using experimental scenarios, not guaranteed development.
+A few simple steps
+From save to a new copy
+The workflow is local: open a file, review your changes and choose where to save the copy.
+Open
+A working local copy of your save.
+Explore
+Find a player or review your squad.
+Edit
+Check your changes in the preview.
+Save a copy
+Keep the original save available.
+FM Simple Editor supports FM26 and FM27, including version 27.2.0. Edit player data and the club’s current balance and save your changes to a new file.
+Try FM Simple Editor
+Download the setup for guided installation or the portable ZIP. The editor checks Python and its dependencies at startup. .NET 8 Desktop Runtime x64 is required.
+Independent, unofficial tool. Football Manager is a trademark of Sports Interactive. Stars and scores are editor estimates.
+Browse downloads ↗
+Explore the project
+The details you need to get started
+FM27 editor ↗
+Supported build, validation and safeguards for later versions.
+Features ↗
+Players, reports, history, roles and staff planning.
+Installation & guide ↗
+Setup, ZIP, requirements and your first edit.
+FAQ ↗
+Scales, stars, Python and limitations explained.
+© 2026 FM Simple Editor
+Free and open source project
+FM27 editor
+Features
+Installation & guide
+FAQ
+GitHub
+Report an issue
+Privacy &amp; cookies (Italian)

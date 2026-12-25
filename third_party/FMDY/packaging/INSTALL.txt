@@ -1,0 +1,134 @@
+FMDY - Dynamic Ability for Football Manager 27
+================================================
+
+Players grow, or fade, with how they actually play.
+FMDY is an unofficial, fan-made mod. It is not affiliated with Sports Interactive or SEGA.
+
+
+REQUIREMENTS
+------------
+- Windows 10 or 11, 64-bit
+- Football Manager 27 on Steam, version 27.1.1
+  (other FM versions: FMDY pauses itself and changes nothing until a compatible FMDY is released)
+- Game language: English or Turkish
+- Single-player careers only (not online/network games)
+- About 2 GB free disk space over time (history and save backups)
+- Not supported: Mac, Linux, Steam Deck, Xbox/PC Game Pass, Epic Games
+
+
+INSTALL (drag and drop)
+-----------------------
+1. Close Football Manager 27.
+2. In Steam: right-click Football Manager 27 > Manage > Browse local files.
+   A folder opens that contains fm.exe.
+3. Drag EVERYTHING from this zip into that folder (next to fm.exe).
+   If Windows asks to replace files, choose "Replace".
+   After copying you should see, next to fm.exe:
+       BepInEx\          (folder)
+       dotnet\           (folder)
+       winhttp.dll
+       doorstop_config.ini
+       .doorstop_version
+4. Start FM. The FIRST start with mods takes 2-5 minutes on the loading screen
+   while BepInEx prepares itself. This is normal; don't close the game. Later starts are normal speed.
+   This first start needs an internet connection (BepInEx downloads a few Unity files once).
+5. Load your career and press Ctrl+F9. Choose "Start in this career", pick the leagues to follow
+   (up to 15) and confirm. Your save is backed up before anything is changed.
+   FMDY backs up the save file from Documents\Sports Interactive\Football Manager 27\games, so save your
+   career there at least once (a cloud-only save can't be backed up, and then FMDY changes nothing).
+6. Keep playing. Players are updated every second month (Aug, Oct, Dec, Feb, Apr, Jun).
+
+That's it. You never have to open anything outside the game.
+Ctrl+F9 > "Open FMDY app" opens the optional companion app (overview, season review, settings, guide).
+
+
+ALREADY USING BEPINEX FOR OTHER MODS?
+------------------------------------
+FMDY ships BepInEx 6.0.0-be.793 (IL2CPP). Your version is on the first line of BepInEx\LogOutput.log.
+If you already have this version, copy only (this keeps your BepInEx.cfg and doorstop_config.ini):
+    BepInEx\plugins\DynamicAbility\
+If you have a different BepInEx version, back up your FM folder first; replacing it may affect your other mods.
+
+
+IN THE GAME
+-----------
+- Ctrl+F9 : FMDY panel (on/off, start in a career, leagues, update now, open app)
+- Ctrl+F6 : update now (manual)
+- Portal > FMDY tab : form tables, players, clubs, season review
+- Player profile : season form under the preferred foot
+- Settings (app) > Form impact : Standard (default) or Stronger
+
+
+TROUBLESHOOTING
+---------------
+FM starts normally but there is no FMDY (Ctrl+F9 does nothing)
+  - The files are probably in the wrong folder. winhttp.dll must be directly next to fm.exe,
+    not inside a sub-folder such as "FMDY\".
+  - Check for BepInEx\LogOutput.log. If it doesn't exist, BepInEx did not start (see the next two items).
+
+Windows Smart App Control blocks the mod / BepInEx never starts
+  - Smart App Control blocks mod loaders. Windows Security > App & browser control >
+    Smart App Control > Off. (Windows can't turn it back on without a reset; this is Windows' rule.)
+
+Antivirus deletes or quarantines winhttp.dll
+  - winhttp.dll is BepInEx's entry point (Doorstop). Some antivirus programs flag it as it loads code into a game;
+    it is the same file every BepInEx mod uses. Add the FM folder as an exception and copy the file again.
+
+"Windows protected your PC" when opening the FMDY app
+  - The app is not code-signed yet. Click "More info" > "Run anyway". The app is optional.
+
+The first start takes very long
+  - Up to 5 minutes once, after installing and after every FM update. Wait for the main menu.
+  - It needs an internet connection that time. If it never gets past the loading screen, check that
+    your firewall or antivirus isn't blocking FM, then start it again.
+
+"FMDY is paused: unsupported FM version"
+  - FM received an update. FMDY stops itself so it can't harm the game. Your career plays normally without FMDY;
+    install the new FMDY release when it is out.
+
+FMDY warns that player positions can't be recognised
+  - Set the game language to English (or Turkish) in FM Preferences.
+
+FMDY did not update a league
+  - The league must be playable (loaded with full detail) in your save. Leagues that aren't are marked
+    "NOT PLAYABLE in your save" in Ctrl+F9 > Leagues.
+
+Something went wrong in a career
+  - Save backups: BepInEx\DynamicAbility\save-backups\ (also listed in the app under Settings > Save backups).
+  - Logs for a bug report: BepInEx\LogOutput.log
+
+
+UPDATING TO A NEWER FMDY
+------------------------
+1. Close FM and the FMDY app.
+2. Copy BepInEx\plugins\DynamicAbility\ from the new zip into your FM folder and choose "Replace".
+   Copy the other files (BepInEx core, dotnet, winhttp.dll) only if the release notes say BepInEx changed.
+3. Start FM. Your careers, history and settings carry over.
+
+
+THE APP'S "OPEN FM WITH MODS" SWITCH
+------------------------------------
+If you turn it off, FM starts without any mods, so Ctrl+F9 is not there. To turn it back on, open
+the app directly: BepInEx\plugins\DynamicAbility\FMDY.exe in your FM folder > Settings.
+
+
+UNINSTALL
+---------
+- To stop FMDY in one career: Ctrl+F9 > turn FMDY off.
+- To remove FMDY completely (FM closed): delete BepInEx\plugins\DynamicAbility\ and
+  BepInEx\config\local.dynamicability.fm27.cfg, and the FMDY-*.txt files next to fm.exe.
+  If FMDY was your only BepInEx mod, also delete BepInEx\, dotnet\, winhttp.dll, doorstop_config.ini, .doorstop_version.
+  Steam's "Verify integrity" does NOT remove mods: it only repairs FM's own files.
+- The app keeps its settings and watchlist in %AppData%\FMDY (delete it if you like).
+- Saves keep working without the mod. Removing FMDY does not undo player changes already made;
+  to get the original values back, load a save backup from before you started FMDY.
+- FMDY's history and save backups are in BepInEx\DynamicAbility\. Copy save-backups\ somewhere else first
+  if you want to keep them (uninstalling FM through Steam may delete this folder).
+
+
+CREDITS AND LICENCES
+--------------------
+- Reading game data and the in-game panel are adapted from Season Review (fk4pl, MIT licence) - FMDY-THIRD-PARTY-SeasonReview-LICENSE.txt
+- Writing player data is based on "True v1 : In-game Live Editor" (Eishilive, GPL-3.0) and FMLibreEditor (tozmoz and contributors, GPL-3.0).
+- FMDY is licensed under GPL-3.0 - FMDY-LICENSE-GPL-3.0.txt
+- BepInEx (https://github.com/BepInEx/BepInEx) is included unmodified under LGPL-2.1 - FMDY-LICENSE-BepInEx-LGPL-2.1.txt

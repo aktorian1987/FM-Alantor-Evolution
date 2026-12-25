@@ -1,0 +1,31 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Dinamik Yetenek yönetim uygulaması (kullanıcı, Haziran 2027: "ayrı bir exe olsun, FM bekleniyor gibi arayüzü olsun,
+    hatalar yazsın, her şeyi yönetebilelim"). Oyundaki eklentiyle BepInEx/DynamicAbility klasöründeki dosyalarla konuşur
+    (canli-durum.json okur, komut.json yazar), ayarları BepInEx/config/local.dynamicability.fm27.cfg dosyasında düzenler.
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>disable</Nullable>
+    <AssemblyName>FMDY</AssemblyName>
+    <RootNamespace>DynamicAbility.App</RootNamespace>
+    <Version>0.9.0-beta</Version>
+    <Product>FMDY</Product>
+    <ApplicationIcon>fmdy.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Dosya adları ve ayar değerleri eklentiyle ortak (08.12.2026). -->
+    <Compile Include="../DynamicAbility.Core/DataNames.cs" Link="DataNames.cs" />
+    <Compile Include="../DynamicAbility.Core/DateText.cs" Link="DateText.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="logo.png" />
+    <Resource Include="fmdy.ico" />
+  </ItemGroup>
+
+</Project>

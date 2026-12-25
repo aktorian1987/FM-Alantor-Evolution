@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>FMOpenEditor.Core</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="FMOpenEditor.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Model\catalog.generated.json" LogicalName="catalog.generated.json" />
+  </ItemGroup>
+</Project>

@@ -63,13 +63,27 @@ class HistoryCell(QTableWidgetItem):
 
 
 class PlayerInsightsDialog(QDialog):
-    def __init__(self, insight: PlayerEvolutionInsight, row, result, lang, parent=None):
+    def __init__(
+        self,
+        insight: PlayerEvolutionInsight,
+        row,
+        result,
+        lang,
+        parent=None,
+        *,
+        coord_result=None,
+        ca_config=None,
+        is_excluded: bool = False,
+    ):
         super().__init__(parent)
         self.x = insight
         self.lang = lang
+        self.coord_result = coord_result
+        self.ca_config = ca_config
+        self.is_excluded = is_excluded
         self.setWindowTitle(self.t("title"))
-        self.setMinimumSize(660, 440)
-        self.resize(940, 610)
+        self.setMinimumSize(700, 480)
+        self.resize(980, 650)
         self.setSizeGripEnabled(True)
         root = QVBoxLayout(self)
         root.setContentsMargins(16, 12, 16, 10)
@@ -84,11 +98,17 @@ class PlayerInsightsDialog(QDialog):
         years = result.seasons_evaluated
         span = "–".join(map(str, (years[0], years[-1]) if len(years) > 1 else years)) or unknown
         scope = "ongoing" if plan.uses_ongoing_season else "short" if insight.period_fraction < 1 else "completed"
-        root.addWidget(label("   ·   ".join((tr(lang, "pkg_" + plan.package.value), span, self.t(scope))), AMBER))
+        pa_hdr_txt = f"PA: {tr(lang, 'pkg_' + plan.package.value)}  ·  {span}  ·  {self.t(scope)}"
+        if coord_result is not None and coord_result.ca_eval is not None:
+            ca_hdr_txt = f"CA: {self._friendly_period(coord_result.ca_eval.period_key)}"
+            root.addWidget(label(f"{pa_hdr_txt}    |    {ca_hdr_txt}", AMBER))
+        else:
+            root.addWidget(label(pa_hdr_txt, AMBER))
         self.tabs = QTabWidget()
         root.addWidget(self.tabs, 1)
         self.overview(self.page("overview"))
-        self.mechanisms(self.page("mechanisms"))
+        self.ca_analysis(self.page("ca_tab"))
+        self.mechanisms(self.page("pa_tab"))
         self.history()
         close = QPushButton(self.t("close"))
         close.clicked.connect(self.accept)
@@ -147,13 +167,31 @@ class PlayerInsightsDialog(QDialog):
 
     def overview(self, page):
         x, p = self.x, self.x.latest
+        cr = self.coord_result
+        prop_ca = cr.final_ca if cr is not None else x.ca
+        eff_ca = x.ca if self.is_excluded else prop_ca
+        d_ca = (prop_ca - x.ca) if cr is not None else 0
+        eff_d_ca = 0 if self.is_excluded else d_ca
+
         summary = card(page)
         self.metrics(summary, [
-            ("disc_col_ca", self.num(x.ca)), ("disc_col_old_pa", self.num(x.current_pa)),
-            ("gap", self.num(x.ca_pa_gap)), ("disc_col_prop_pa", self.num(x.proposed_pa)),
-            ("disc_col_eff_pa", self.num(x.effective_pa))], 5)
+            ("disc_col_ca", self.num(x.ca)),
+            ("ca_prop", self.num(prop_ca)),
+            ("ca_eff", self.num(eff_ca)),
+            ("ca_delta", self.num(d_ca, True)),
+            ("disc_col_old_pa", self.num(x.current_pa)),
+            ("disc_col_prop_pa", self.num(x.proposed_pa)),
+            ("disc_col_eff_pa", self.num(x.effective_pa)),
+            ("gap", self.num(x.ca_pa_gap)),
+        ], 4)
         if x.current_pa is not None and 0 < x.ca <= x.current_pa <= 200:
             summary.addWidget(AbilityScale(x.ca, x.current_pa))
+        if cr is not None and (d_ca != 0 or eff_d_ca != 0):
+            summary.addWidget(label(
+                f"CA: {self.num(x.ca)} → {self.num(prop_ca)} ({self.num(d_ca, True)})  ·  "
+                f"{self.t('effective')}: {self.num(eff_ca)} ({self.num(eff_d_ca, True)})",
+                GREEN if d_ca > 0 else ACCENT if d_ca < 0 else WHITE, 13, True,
+            ))
         delta = x.proposed_delta
         heading = "skipped" if x.status == "skipped" else (
             "increased" if delta and delta > 0 else "decreased" if delta else "unchanged")
@@ -186,6 +224,82 @@ class PlayerInsightsDialog(QDialog):
         for reason in x.context:
             context.addWidget(label(self.reason(reason), MUTED))
         self.warnings(page)
+
+    def _friendly_period(self, pkey: str | None) -> str:
+        if not pkey:
+            return DASH
+        parts = pkey.split(":", 1)
+        if len(parts) == 2 and parts[0].isdigit():
+            yr = int(parts[0])
+            code = parts[1]
+            freq_key = f"ca_freq_{code}"
+            lbl = tr(self.lang, freq_key)
+            if lbl == freq_key:
+                lbl = code
+            return f"{yr}/{yr + 1} — {lbl}"
+        return pkey
+
+    def _friendly_ca_reason(self, code: str) -> str:
+        k = f"ca_rc_{code}"
+        v = tr(self.lang, k)
+        return v if v != k else code
+
+    def ca_analysis(self, page):
+        cr = self.coord_result
+        ce = cr.ca_eval if cr is not None else None
+        if ce is None:
+            box = card(page, self.t("ca_tab"), MUTED)
+            box.addWidget(label(self.t("ca_not_active"), MUTED))
+            return
+
+        eff_ca = ce.old_ca if self.is_excluded else cr.final_ca
+        eff_delta = 0 if self.is_excluded else cr.delta_ca
+
+        head = card(page, self.t("ca_summary_title"), ACCENT)
+        self.metrics(head, [
+            ("disc_col_ca", self.num(ce.old_ca)),
+            ("ca_prop", self.num(cr.final_ca)),
+            ("ca_eff", self.num(eff_ca)),
+            ("ca_delta", self.num(cr.delta_ca, True)),
+            ("ca_eff_delta", self.num(eff_delta, True)),
+            ("ca_period", self._friendly_period(ce.period_key)),
+        ], 3)
+
+        perf = card(page, self.t("ca_perf_title"))
+        self.metrics(perf, [
+            ("ca_eval_mins", self.num(ce.eval_minutes)),
+            ("ca_eval_rat", self.num(ce.eval_rating)),
+            ("disc_col_expected", self.num(ce.expected_rating)),
+            ("disc_col_diff", self.num(ce.diff, True)),
+            ("disc_col_rel", self.percent(ce.reliability)),
+            ("ca_age_w", self.num(ce.age_weight)),
+            ("ca_env_m", self.num(ce.env_mult)),
+            ("ca_inj_rel", self.num(ce.injury_relief)),
+        ], 4)
+
+        mech = card(page, self.t("ca_mech_title"), MUTED)
+        obs_v = self.num(ce.vanilla_dca_observed, True) if ce.vanilla_dca_observed is not None else self.t("ca_obs_none")
+        int_txt = (
+            f"{tr(self.lang, 'ca_int_' + self.ca_config.intensity.value)}  ·  "
+            f"{tr(self.lang, 'ca_freq_' + self.ca_config.frequency.value)}"
+            if self.ca_config is not None
+            else DASH
+        )
+        post_bal = round(ce.raw_period_delta * ce.db_balance_scale, 2)
+        self.metrics(mech, [
+            ("ca_raw_delta", self.num(ce.raw_period_delta, True)),
+            ("ca_db_scale", self.num(ce.db_balance_scale)),
+            ("ca_post_bal", self.num(post_bal, True)),
+            ("ca_obs_vanilla", obs_v),
+            ("ca_obs_damp", self.num(ce.observer_dampener)),
+            ("ca_pos_budget", f"{ce.pos_budget_used_before} → {ce.pos_budget_used_after}"),
+            ("ca_neg_budget", f"{ce.neg_budget_used_before} → {ce.neg_budget_used_after}"),
+        ], 4)
+        mech.addWidget(label(f"{self.t('ca_int_freq')}:  {int_txt}   ·   {self.t('ca_budget_preview_note')}", MUTED))
+
+        notes = [self._friendly_ca_reason(c) for c in (list(ce.reason_codes) + list(cr.coordination_notes))]
+        if notes:
+            mech.addWidget(label(f"{self.t('ca_reasons')}:  " + "  ·  ".join(notes), AMBER))
 
     def warnings(self, page):
         if self.x.warnings:

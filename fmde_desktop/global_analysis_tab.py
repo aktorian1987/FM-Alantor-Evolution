@@ -46,6 +46,7 @@ from fmde.analytics import (
     UNKNOWN_KEY,
 )
 from fmde_desktop.charts import (
+    BarChartWidget,
     GroupedBarChartWidget,
     HorizontalComparisonBarWidget,
     NetDeltaBarChartWidget,
@@ -596,6 +597,7 @@ class GlobalAnalysisTab(QWidget):
 
     SUB_KEYS: tuple[str, ...] = (
         "ga_sub_overview",
+        "ga_sub_ca",
         "ga_sub_potential",
         "ga_sub_demographics",
         "ga_sub_geography",
@@ -606,6 +608,9 @@ class GlobalAnalysisTab(QWidget):
         super().__init__(parent)
         self._lang = lang
         self._summary: GlobalAnalysisSummary | None = None
+        self._ca_summary: dict | None = None
+        self._ca_mode_label: str = ""
+        self._ca_period_label: str = ""
         self._protective_balance = None
         self._pkg_key: str | None = None
         self._season_span: str = "-"
@@ -712,6 +717,7 @@ class GlobalAnalysisTab(QWidget):
         al.addWidget(self.sub_stack, 1)
 
         self._build_sub_overview()
+        self._build_sub_ca()
         self._build_sub_potential()
         self._build_sub_demographics()
         self._build_sub_geography()
@@ -790,6 +796,128 @@ class GlobalAnalysisTab(QWidget):
     # ------------------------------------------------------------------
     # Sub-section 2: Potential / Potansiyel
     # ------------------------------------------------------------------
+    def _build_sub_ca(self) -> None:
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        page = QWidget()
+        lay = QVBoxLayout(page)
+        lay.setSpacing(10)
+
+        self.lbl_ga_ca_banner = QLabel()
+        self.lbl_ga_ca_banner.setObjectName("MutedLabel")
+        self.lbl_ga_ca_banner.setWordWrap(True)
+        lay.addWidget(self.lbl_ga_ca_banner)
+
+        kpi_grid = QGridLayout()
+        self._ga_ca_kpi_t: dict[str, QLabel] = {}
+        self._ga_ca_kpi_v: dict[str, QLabel] = {}
+        ca_k_keys = [
+            "ga_ca_mean", "ga_ca_eval", "ga_ca_up", "ga_ca_down",
+            "ga_ca_unch", "ga_ca_gained_lost", "ga_ca_net", "ga_ca_db_eff",
+        ]
+        for idx, k in enumerate(ca_k_keys):
+            card, lt, lv = _make_kpi_card()
+            self._ga_ca_kpi_t[k] = lt
+            self._ga_ca_kpi_v[k] = lv
+            kpi_grid.addWidget(card, idx // 4, idx % 4)
+        lay.addLayout(kpi_grid)
+
+        self.chart_ga_ca_dist = BarChartWidget("")
+        self.chart_ga_ca_dist.setMinimumHeight(210)
+        lay.addWidget(self.chart_ga_ca_dist)
+
+        tbl_row = QHBoxLayout()
+        self.tbl_ga_ca_age = QTableWidget(0, 4)
+        self.tbl_ga_ca_age.setEditTriggers(QTableWidget.NoEditTriggers)
+        self.tbl_ga_ca_age.verticalHeader().setVisible(False)
+        self.tbl_ga_ca_age.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        self.tbl_ga_ca_age.setMinimumHeight(225)
+
+        elite_col = QVBoxLayout()
+        self.tbl_ga_ca_elite = QTableWidget(0, 5)
+        self.tbl_ga_ca_elite.setEditTriggers(QTableWidget.NoEditTriggers)
+        self.tbl_ga_ca_elite.verticalHeader().setVisible(False)
+        self.tbl_ga_ca_elite.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        self.tbl_ga_ca_elite.setMinimumHeight(170)
+        self.lbl_ga_ca_elite_note = QLabel()
+        self.lbl_ga_ca_elite_note.setObjectName("MutedLabel")
+        self.lbl_ga_ca_elite_note.setWordWrap(True)
+        elite_col.addWidget(self.tbl_ga_ca_elite, 1)
+        elite_col.addWidget(self.lbl_ga_ca_elite_note)
+
+        tbl_row.addWidget(self.tbl_ga_ca_age, 1)
+        tbl_row.addLayout(elite_col, 1)
+        lay.addLayout(tbl_row)
+        lay.addStretch(1)
+        scroll.setWidget(page)
+        self.sub_stack.addWidget(scroll)
+
+    def set_ca_summary(self, ca_summary: dict | None, *, mode_label: str = "", period_label: str = "") -> None:
+        self._ca_summary = ca_summary if ca_summary else None
+        self._ca_mode_label = mode_label
+        self._ca_period_label = period_label
+        self._render_ga_ca()
+
+    def _render_ga_ca(self) -> None:
+        t = lambda k, **kw: tr(self._lang, k, **kw)
+        for k, lbl in self._ga_ca_kpi_t.items():
+            lbl.setText(t(k))
+        self.tbl_ga_ca_age.setHorizontalHeaderLabels([t("rep_age_hdr"), t("rep_cnt_hdr"), t("rep_up_dn_hdr"), t("ca_rep_mean_hdr")])
+        self.tbl_ga_ca_elite.setHorizontalHeaderLabels([t("ca_rep_elite_hdr"), t("rep_cnt_hdr"), t("rep_up_dn_hdr"), t("ca_rep_mean_hdr"), t("ca_rep_minmax_hdr")])
+        self.lbl_ga_ca_elite_note.setText(t("ga_ca_elite_nested_note"))
+        cs = self._ca_summary
+        if not cs:
+            self.lbl_ga_ca_banner.setText(t("ga_ca_inactive_hint"))
+            for lv in self._ga_ca_kpi_v.values():
+                lv.setText("-")
+            self.chart_ga_ca_dist.set_data([], t("ga_ca_chart_title"))
+            self.tbl_ga_ca_age.setRowCount(0)
+            self.tbl_ga_ca_elite.setRowCount(0)
+            return
+
+        self.lbl_ga_ca_banner.setText(
+            t("ga_ca_active_banner", mode=self._ca_mode_label or "-", period=self._ca_period_label or "-", pa_cap=fmt_int(cs.get("pa_ceiling_capped", 0), self._lang))
+        )
+        self._ga_ca_kpi_v["ga_ca_mean"].setText(
+            f"{fmt_float(cs.get('world_mean_ca_before', 0.0), 2, self._lang)} → {fmt_float(cs.get('world_mean_ca_after', 0.0), 2, self._lang)}"
+        )
+        self._ga_ca_kpi_v["ga_ca_eval"].setText(fmt_int(cs.get("evaluated", 0), self._lang))
+        self._ga_ca_kpi_v["ga_ca_up"].setText(fmt_int(cs.get("up", 0), self._lang))
+        self._ga_ca_kpi_v["ga_ca_down"].setText(fmt_int(cs.get("down", 0), self._lang))
+        self._ga_ca_kpi_v["ga_ca_unch"].setText(fmt_int(cs.get("unchanged", 0), self._lang))
+        self._ga_ca_kpi_v["ga_ca_gained_lost"].setText(
+            f"+{fmt_int(cs.get('total_gained', 0), self._lang)} / -{fmt_int(cs.get('total_lost', 0), self._lang)}"
+        )
+        net = int(cs.get("net_ca", 0))
+        self._ga_ca_kpi_v["ga_ca_net"].setText(f"{net:+d}")
+        db_txt = (
+            f"{t('lbl_on')} ({fmt_float(cs.get('db_balance_scale_pos', 1.0), 3, self._lang)})"
+            if cs.get("db_balance_enabled")
+            else t("lbl_off")
+        )
+        self._ga_ca_kpi_v["ga_ca_db_eff"].setText(db_txt)
+
+        items = []
+        for k_str, cnt in (cs.get("freq") or {}).items():
+            d = int(k_str)
+            if d == 0 or cnt == 0:
+                continue
+            col = "#22C55E" if d > 0 else "#EF3340"
+            items.append((f"{d:+d}", float(cnt), col))
+        self.chart_ga_ca_dist.set_data(items, t("ga_ca_chart_title"))
+
+        age_rows = cs.get("by_age") or []
+        self.tbl_ga_ca_age.setRowCount(len(age_rows))
+        for r_i, row in enumerate(age_rows):
+            for c_i, val in enumerate([row["group"], fmt_int(row["n"], self._lang), f"{row['up']} / {row['down']}", fmt_float(row["mean"], 3, self._lang)]):
+                self.tbl_ga_ca_age.setItem(r_i, c_i, QTableWidgetItem(val))
+
+        el_rows = cs.get("by_elite") or []
+        self.tbl_ga_ca_elite.setRowCount(len(el_rows))
+        for r_i, row in enumerate(el_rows):
+            for c_i, val in enumerate([row["group"], fmt_int(row["n"], self._lang), f"{row['up']} / {row['down']}", fmt_float(row["mean"], 3, self._lang), f"{row['min']:+d} / {row['max']:+d}"]):
+                self.tbl_ga_ca_elite.setItem(r_i, c_i, QTableWidgetItem(val))
+
     def _build_sub_potential(self) -> None:
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
@@ -1241,6 +1369,7 @@ class GlobalAnalysisTab(QWidget):
             panel.retranslate(lang)
 
         self._refresh_empty_texts()
+        self._render_ga_ca()
         if self._summary is not None:
             self._render_summary(is_new_analysis=False)
 

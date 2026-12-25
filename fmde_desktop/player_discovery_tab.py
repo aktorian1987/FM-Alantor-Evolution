@@ -75,6 +75,11 @@ _COL_KEYS: tuple[str, ...] = (
     "disc_col_rel",         # 14
     "disc_col_reason",      # 15
     "disc_col_excl",        # 16
+    "disc_col_prop_ca",     # 17
+    "disc_col_eff_ca",      # 18
+    "disc_col_delta_ca",    # 19
+    "disc_col_ca_min",      # 20
+    "disc_col_ca_rat",      # 21
 )
 
 _COL_WIDTHS: tuple[int, ...] = (
@@ -95,9 +100,14 @@ _COL_WIDTHS: tuple[int, ...] = (
     80,   # Reliability
     260,  # Discovery Reason
     84,   # Exclusion
+    78,   # Proposed CA
+    76,   # Effective CA
+    56,   # ΔCA
+    70,   # CA Min
+    66,   # CA Rating
 )
 
-_NUMERIC_COLS: frozenset[int] = frozenset({1, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14})
+_NUMERIC_COLS: frozenset[int] = frozenset({1, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 17, 18, 19, 20, 21})
 _POS_I18N: dict[str, str] = {
     "GK": "ga_pos_GK",
     "DEF": "ga_pos_DEF",
@@ -154,6 +164,12 @@ class DiscoveryTableModel(QAbstractTableModel):
         self._entries: tuple[DiscoveryPlayerEntry, ...] = ()
         self._excluded_uids: frozenset[int] = frozenset()
         self._reason_cache: list[str] = []
+        self._ca_coord_by_uid: dict[int, object] = {}
+
+    def set_ca_overlay(self, coord_by_uid: dict[int, object] | None) -> None:
+        self._ca_coord_by_uid = dict(coord_by_uid) if coord_by_uid else {}
+        if self._entries:
+            self.dataChanged.emit(self.index(0, 17), self.index(len(self._entries) - 1, 21))
 
     def set_entries(
         self,
@@ -296,6 +312,22 @@ class DiscoveryTableModel(QAbstractTableModel):
                 return self._reason_cache[row_idx] if row_idx < len(self._reason_cache) else "-"
             if col == 16:
                 return self._exclusion_label(r)
+            cr = self._ca_coord_by_uid.get(r.uid)
+            if cr is None:
+                if col in (17, 18, 19, 20, 21):
+                    return "-"
+            else:
+                ce = cr.ca_eval
+                if col == 17:
+                    return str(cr.final_ca)
+                if col == 18:
+                    return str(cr.old_ca if r.uid in self._excluded_uids else cr.final_ca)
+                if col == 19:
+                    return f"{cr.delta_ca:+d}" if cr.delta_ca != 0 else "0"
+                if col == 20:
+                    return fmt_int(ce.eval_minutes, self._lang) if (ce is not None and ce.eval_minutes) else "-"
+                if col == 21:
+                    return fmt_float(ce.eval_rating, 2, self._lang) if (ce is not None and ce.eval_rating is not None) else "-"
 
         elif role == Qt.UserRole:
             # Exact numeric / canonical sort key (None for missing values -> sorted cleanly at bottom)
@@ -335,6 +367,21 @@ class DiscoveryTableModel(QAbstractTableModel):
                 if not is_writer_eligible(r):
                     return 0
                 return 2 if r.uid in self._excluded_uids else 1
+            cr = self._ca_coord_by_uid.get(r.uid)
+            if cr is None and col in (17, 18, 19, 20, 21):
+                return None
+            if cr is not None:
+                ce = cr.ca_eval
+                if col == 17:
+                    return cr.final_ca
+                if col == 18:
+                    return cr.old_ca if r.uid in self._excluded_uids else cr.final_ca
+                if col == 19:
+                    return cr.delta_ca
+                if col == 20:
+                    return ce.eval_minutes if (ce is not None and ce.eval_minutes) else None
+                if col == 21:
+                    return ce.eval_rating if ce is not None else None
 
         elif role == Qt.TextAlignmentRole:
             if col in _NUMERIC_COLS or col in (2, 16):
@@ -353,6 +400,14 @@ class DiscoveryTableModel(QAbstractTableModel):
                     return QColor("#22C55E")
                 if r.diff < 0:
                     return QColor("#EF3340")
+            if col == 19:
+                cr = self._ca_coord_by_uid.get(r.uid)
+                if cr is not None:
+                    if cr.delta_ca > 0:
+                        return QColor("#22C55E")
+                    if cr.delta_ca < 0:
+                        return QColor("#EF3340")
+                return QColor("#94949E")
             if col == 16:
                 if is_writer_eligible(r) and r.uid in self._excluded_uids:
                     return QColor("#F59E0B")
@@ -686,6 +741,16 @@ class PlayerDiscoveryTab(QWidget):
     # =========================================================================
     # Public Lifecycle API (called by MainWindow)
     # =========================================================================
+    def set_ca_overlay(self, coord_by_save_uid: dict[int, object] | None, period_label: str = "") -> None:
+        self._ca_coord_by_uid = dict(coord_by_save_uid) if coord_by_save_uid else {}
+        self._ca_period_label = period_label
+        self.model.set_ca_overlay(self._ca_coord_by_uid)
+        has_ca = bool(self._ca_coord_by_uid)
+        for c in range(17, 22):
+            self.table.setColumnHidden(c, not has_ca)
+        if self._selected_uid is not None:
+            self._render_selected_detail()
+
     def clear_analysis(self, *, stale: bool = False) -> None:
         self._summary = None
         self._selected_uid = None
@@ -1013,6 +1078,23 @@ class PlayerDiscoveryTab(QWidget):
                 eff_pa=epa if epa is not None else "-",
                 delta=delta_s,
             ),
+        ]
+        cr = getattr(self, "_ca_coord_by_uid", {}).get(r.uid)
+        if cr is not None:
+            is_ex = r.uid in self.model.excluded_uids
+            eff_ca = cr.old_ca if is_ex else cr.final_ca
+            dca_s = f"{cr.delta_ca:+d}" if cr.delta_ca != 0 else "0"
+            lines.append(
+                t(
+                    "disc_det_ca_ability",
+                    cur_ca=cr.old_ca,
+                    prop_ca=cr.final_ca,
+                    eff_ca=eff_ca,
+                    delta_ca=dca_s,
+                    period=getattr(self, "_ca_period_label", "") or "-",
+                )
+            )
+        lines.extend([
             t(
                 perf_key,
                 lg_min=lg_min_s,
@@ -1026,7 +1108,7 @@ class PlayerDiscoveryTab(QWidget):
             t("disc_det_categories", cats=all_cats),
             t("disc_det_reasons", reasons=cat_reasons),
             t("disc_det_excl", status=excl_lbl),
-        ]
+        ])
         if (
             entry.injury_status == INJURY_STATUS_UNVERIFIED
             and self._active_category in (DiscoveryCategory.UNDERPERFORMERS, DiscoveryCategory.UNFULFILLED_POTENTIAL)

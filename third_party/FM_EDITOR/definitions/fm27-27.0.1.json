@@ -1,0 +1,6016 @@
+{
+  "game": "Football Manager 2027",
+  "version": "27.0.1",
+  "module": "game_plugin.dll",
+  "moduleVersions": [
+    "27.0.1+2494687",
+    "27.0.0+2493426"
+  ],
+  "verified": false,
+  "notes": "Mapped live against game_plugin.dll 27.0.1+2494687 (the offsets come from RTTI class names and object layouts, not from RVAs, so they should survive small patches). Collections are found by RTTI (layout rttiInstances); no roots needed. Person records (Player, Staff) use their db::PERSON part as the base: +0x288 in db::ACTUAL_PLAYER, +0x100 in db::ACTUAL_NON_PLAYER, +0x380 in db::ACTUAL_PLAYER_AND_NON_PLAYER, +0x440 in db::HUMAN_NON_PLAYER. Player-managers (ACTUAL_PLAYER_AND_NON_PLAYER) are listed as Staff only: their db::PLAYING_DATA sits 0x238 before the person part instead of 0x140, so player-only fields would read wrong for them. Names: the person points at a shared name-table entry whose first qword is the string, so editing a first name renames everyone who shares it. Strings are FM length-prefixed UTF-8 (fmString). Dates count the day of year from 1 (dateDayBase 1); 1/1900 is the empty date. Checked against real birth dates (Haaland, Mbappé, Bellingham, Yamal, Guardiola). CA/PA checked across all 32,631 players (1 <= CA <= PA <= 200). Attributes are bytes in db::PLAYING_DATA (person-0x129 to -0xF4), stored as 1-100 and shown rounded /5. Outfield attributes were matched against four Real Madrid players' screens (Courtois, Huijsen, Mbappé, Espí), each to a single byte. Goalkeeping attributes were matched against Courtois and Lunin, and are the 11 bytes that are high for the 3,341 keepers and near 1 for outfielders. Feet are bytes -0x111 (left) and -0x110 (right), x5, checked against the five screenshots. Positions and attributes are one byte array at person-0x138 indexed by the game's attribute number (0-14 positions, stored 1-20; the rest attributes, stored 1-100). The hidden attributes come from the game's own getter: Dirtiness is attribute 0x38 (-0x100), Consistency 0x3B (-0xFD), Important Matches 0x3E (-0xFA), Injury Proneness 0x3F (-0xF9), Versatility 0x40 (-0xF8). Personality is the 8 bytes at person+0x70, unscaled 1-20: Adaptability, Ambition, Loyalty, Pressure, Professionalism, Sportsmanship, Temperament, Controversy (order read from the person getters). Staff CA/PA: i16 at person-0x26/-0x24 (plausible for all 19,681 staff). Staff Adaptability is the same person+0x70 byte as the players' (checked against four Real Madrid staff screens, which also supports the personality order). Staff attributes sit in db::NON_PLAYING_DATA (person-0xF0 to -0xBD) and are labelled from the staff set-field handlers: tendencies stored 1-20 and abilities stored 1-100. The staff job is the byte at person-0x22; its stored numbers are listed in the Role field's values. Club finances: db::CLUB_FINANCE at club+0x150. The transfer budget appears three times (+0x7C4, +0x7C8, +0x7D4, all £42,951,596 for Real Madrid); the editor writes +0x7C4, which is the copy the finance object's own set-field handler writes. +0x7CC is the guaranteed minimum for next season, +0x7D0 the % of transfer income given back, +0x814 the weekly wage bill. Balance is the i32 at finance+0xC (£100,461,188 for Real Madrid, matching the game). The wage budget is weekly at +0x808 (£6,284,565 = £27,233,115 a month); +0x834 holds the same figure, apparently next season's budget. The game shows wages per month (weekly × 52 / 12), and its lowercase 'm' means thousands. Fields added in the second pass come from the game's own per-record get/set property code (the handlers keyed by the 4-character field codes also listed in shared/data/editor.fmf), each checked against a few hundred live records; they are not yet confirmed on screen.",
+  "roots": {
+    "People": {
+      "pattern": null,
+      "dispOffset": 3,
+      "instructionLength": 7,
+      "moduleOffset": null,
+      "deref": [],
+      "description": "Global list of every person (players + staff)."
+    },
+    "Clubs": {
+      "pattern": null,
+      "dispOffset": 3,
+      "instructionLength": 7,
+      "moduleOffset": null,
+      "deref": [],
+      "description": "Global list of clubs."
+    },
+    "Competitions": {
+      "pattern": null,
+      "dispOffset": 3,
+      "instructionLength": 7,
+      "moduleOffset": null,
+      "deref": [],
+      "description": "Global list of competitions."
+    },
+    "Nations": {
+      "pattern": null,
+      "dispOffset": 3,
+      "instructionLength": 7,
+      "moduleOffset": null,
+      "deref": [],
+      "description": "Global list of nations."
+    }
+  },
+  "collections": {
+    "Player": {
+      "layout": "rttiInstances",
+      "classes": [
+        {
+          "class": "db::ACTUAL_PLAYER",
+          "vtableOffset": "0x288"
+        }
+      ],
+      "stride": 0,
+      "filterValue": 0,
+      "maxCount": 2000000
+    },
+    "Staff": {
+      "layout": "rttiInstances",
+      "classes": [
+        {
+          "class": "db::ACTUAL_NON_PLAYER",
+          "vtableOffset": "0x100"
+        },
+        {
+          "class": "db::ACTUAL_PLAYER_AND_NON_PLAYER",
+          "vtableOffset": "0x380"
+        },
+        {
+          "class": "db::HUMAN_NON_PLAYER",
+          "vtableOffset": "0x440",
+          "human": true
+        }
+      ],
+      "stride": 0,
+      "filterValue": 0,
+      "maxCount": 2000000
+    },
+    "Club": {
+      "layout": "rttiInstances",
+      "classes": [
+        {
+          "class": "db::CLUB",
+          "vtableOffset": "0x0"
+        }
+      ],
+      "stride": 0,
+      "filterValue": 0,
+      "maxCount": 2000000
+    },
+    "Competition": {
+      "layout": "rttiInstances",
+      "classes": [
+        {
+          "class": "db::COMP",
+          "vtableOffset": "0x0"
+        }
+      ],
+      "stride": 0,
+      "filterValue": 0,
+      "maxCount": 2000000
+    },
+    "Nation": {
+      "layout": "rttiInstances",
+      "classes": [
+        {
+          "class": "db::NATION",
+          "vtableOffset": "0x0"
+        }
+      ],
+      "stride": 0,
+      "filterValue": 0,
+      "maxCount": 2000000
+    },
+    "Stadium": {
+      "layout": "rttiInstances",
+      "classes": [
+        {
+          "class": "db::STADIUM",
+          "vtableOffset": "0x0"
+        }
+      ],
+      "stride": 0,
+      "filterValue": 0,
+      "maxCount": 2000000
+    },
+    "City": {
+      "layout": "rttiInstances",
+      "classes": [
+        {
+          "class": "db::CITY",
+          "vtableOffset": "0x0"
+        }
+      ],
+      "stride": 0,
+      "filterValue": 0,
+      "maxCount": 2000000
+    },
+    "Team": {
+      "layout": "rttiInstances",
+      "classes": [
+        {
+          "class": "db::TEAM",
+          "vtableOffset": "0x0"
+        }
+      ],
+      "stride": 0,
+      "filterValue": 0,
+      "maxCount": 2000000
+    },
+    "Continent": {
+      "layout": "rttiInstances",
+      "classes": [
+        {
+          "class": "db::CONTINENT",
+          "vtableOffset": "0x0"
+        }
+      ],
+      "stride": 0,
+      "filterValue": 0,
+      "maxCount": 2000000
+    },
+    "LocalRegion": {
+      "layout": "rttiInstances",
+      "classes": [
+        {
+          "class": "db::LOCAL_REGION",
+          "vtableOffset": "0x0"
+        }
+      ],
+      "stride": 0,
+      "filterValue": 0,
+      "maxCount": 2000000
+    },
+    "Award": {
+      "layout": "rttiInstances",
+      "classes": [
+        {
+          "class": "db::AWARD",
+          "vtableOffset": "0x0"
+        }
+      ],
+      "stride": 0,
+      "filterValue": 0,
+      "maxCount": 2000000
+    },
+    "Injury": {
+      "layout": "rttiInstances",
+      "classes": [
+        {
+          "class": "db::INJURY",
+          "vtableOffset": "0x0"
+        }
+      ],
+      "stride": 0,
+      "filterValue": 0,
+      "maxCount": 2000000
+    },
+    "Language": {
+      "layout": "rttiInstances",
+      "classes": [
+        {
+          "class": "db::LANGUAGE",
+          "vtableOffset": "0x0"
+        }
+      ],
+      "stride": 0,
+      "filterValue": 0,
+      "maxCount": 2000000
+    },
+    "MediaSource": {
+      "layout": "rttiInstances",
+      "classes": [
+        {
+          "class": "db::MEDIA_SOURCE",
+          "vtableOffset": "0x0"
+        }
+      ],
+      "stride": 0,
+      "filterValue": 0,
+      "maxCount": 2000000
+    },
+    "Derby": {
+      "layout": "rttiInstances",
+      "classes": [
+        {
+          "class": "db::DERBY",
+          "vtableOffset": "0x0"
+        }
+      ],
+      "stride": 0,
+      "filterValue": 0,
+      "maxCount": 2000000
+    },
+    "StageName": {
+      "layout": "rttiInstances",
+      "classes": [
+        {
+          "class": "db::STAGE_NAME",
+          "vtableOffset": "0x0"
+        }
+      ],
+      "stride": 0,
+      "filterValue": 0,
+      "maxCount": 2000000
+    },
+    "Weather": {
+      "layout": "rttiInstances",
+      "classes": [
+        {
+          "class": "db::WEATHER",
+          "vtableOffset": "0x0"
+        }
+      ],
+      "stride": 0,
+      "filterValue": 0,
+      "maxCount": 2000000
+    },
+    "Currency": {
+      "layout": "rttiInstances",
+      "classes": [
+        {
+          "class": "db::CURRENCY_RECORD",
+          "vtableOffset": "0x0"
+        }
+      ],
+      "stride": 0,
+      "filterValue": 0,
+      "maxCount": 2000000
+    }
+  },
+  "structs": {
+    "Player": {
+      "Id": {
+        "offset": "0xC",
+        "type": "i32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "FirstName": {
+        "offset": "0x0",
+        "type": "fmString",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0x50"
+        ]
+      },
+      "LastName": {
+        "offset": "0x0",
+        "type": "fmString",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0x58"
+        ]
+      },
+      "CommonName": {
+        "offset": "0x0",
+        "type": "fmString",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0x60"
+        ]
+      },
+      "DateOfBirth": {
+        "offset": "0x88",
+        "type": "fmDate",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Nation": {
+        "offset": "0x68",
+        "type": "entityPtr",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "SecondNation": {
+        "offset": null,
+        "type": "entityPtr",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Height": {
+        "offset": "-0x5A",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Weight": {
+        "offset": null,
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "LeftFoot": {
+        "offset": "-0x111",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "RightFoot": {
+        "offset": "-0x110",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "CurrentAbility": {
+        "offset": "-0x24",
+        "type": "i16",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "PotentialAbility": {
+        "offset": "-0x22",
+        "type": "i16",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Reputation.Current": {
+        "offset": "-0x28",
+        "type": "i16",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Reputation.Home": {
+        "offset": "-0x2A",
+        "type": "i16",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Reputation.World": {
+        "offset": "-0x26",
+        "type": "i16",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Value": {
+        "offset": "-0x54",
+        "type": "i32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "TrainedAtClub": {
+        "offset": null,
+        "type": "entityPtr",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "TrainedInNation": {
+        "offset": null,
+        "type": "entityPtr",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Looks.SkinTone": {
+        "offset": "0x90",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Looks.HairColour": {
+        "offset": "0x8E",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Looks.HairLength": {
+        "offset": "0x8F",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Attr.Corners": {
+        "offset": "-0x10E",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Attr.Crossing": {
+        "offset": "-0x129",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Attr.Dribbling": {
+        "offset": "-0x128",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Attr.Finishing": {
+        "offset": "-0x127",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Attr.FirstTouch": {
+        "offset": "-0x113",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Attr.FreeKicks": {
+        "offset": "-0x106",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Attr.Heading": {
+        "offset": "-0x126",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Attr.LongShots": {
+        "offset": "-0x125",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Attr.LongThrows": {
+        "offset": "-0x10B",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Attr.Marking": {
+        "offset": "-0x124",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Attr.Passing": {
+        "offset": "-0x122",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Attr.PenaltyTaking": {
+        "offset": "-0x121",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Attr.Tackling": {
+        "offset": "-0x120",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Attr.Technique": {
+        "offset": "-0x112",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Attr.Aggression": {
+        "offset": "-0xFC",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Attr.Anticipation": {
+        "offset": "-0x118",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Attr.Bravery": {
+        "offset": "-0xFE",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Attr.Composure": {
+        "offset": "-0xF5",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Attr.Concentration": {
+        "offset": "-0xF4",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Attr.Decisions": {
+        "offset": "-0x117",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Attr.Determination": {
+        "offset": "-0xF6",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Attr.Flair": {
+        "offset": "-0x10F",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Attr.Leadership": {
+        "offset": "-0x101",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Attr.OffTheBall": {
+        "offset": "-0x123",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Attr.Positioning": {
+        "offset": "-0x115",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Attr.Teamwork": {
+        "offset": "-0x10D",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Attr.Vision": {
+        "offset": "-0x11F",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Attr.WorkRate": {
+        "offset": "-0x10C",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Attr.Acceleration": {
+        "offset": "-0x107",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Attr.Agility": {
+        "offset": "-0xFB",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Attr.Balance": {
+        "offset": "-0xFF",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Attr.JumpingReach": {
+        "offset": "-0x102",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Attr.NaturalFitness": {
+        "offset": "-0xF7",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Attr.Pace": {
+        "offset": "-0x103",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Attr.Stamina": {
+        "offset": "-0x104",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Attr.Strength": {
+        "offset": "-0x105",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Attr.AerialReach": {
+        "offset": "-0x11D",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Attr.CommandOfArea": {
+        "offset": "-0x11C",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Attr.Communication": {
+        "offset": "-0x11B",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Attr.Eccentricity": {
+        "offset": "-0x10A",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Attr.Handling": {
+        "offset": "-0x11E",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Attr.Kicking": {
+        "offset": "-0x11A",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Attr.OneOnOnes": {
+        "offset": "-0x116",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Attr.Punching": {
+        "offset": "-0x108",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Attr.Reflexes": {
+        "offset": "-0x114",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Attr.RushingOut": {
+        "offset": "-0x109",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Attr.Throwing": {
+        "offset": "-0x119",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Attr.Adaptability": {
+        "offset": "0x70",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Attr.Ambition": {
+        "offset": "0x71",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Attr.Consistency": {
+        "offset": "-0xFD",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Attr.Controversy": {
+        "offset": "0x77",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Attr.Dirtiness": {
+        "offset": "-0x100",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Attr.ImportantMatches": {
+        "offset": "-0xFA",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Attr.InjuryProneness": {
+        "offset": "-0xF9",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Attr.Loyalty": {
+        "offset": "0x72",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Attr.Pressure": {
+        "offset": "0x73",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Attr.Professionalism": {
+        "offset": "0x74",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Attr.Sportsmanship": {
+        "offset": "0x75",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Attr.Temperament": {
+        "offset": "0x76",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Attr.Versatility": {
+        "offset": "-0xF8",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Pos.GK": {
+        "offset": "-0x138",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Pos.DL": {
+        "offset": "-0x136",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Pos.DC": {
+        "offset": "-0x135",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Pos.DR": {
+        "offset": "-0x134",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Pos.WBL": {
+        "offset": "-0x12B",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Pos.WBR": {
+        "offset": "-0x12A",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Pos.DM": {
+        "offset": "-0x133",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Pos.ML": {
+        "offset": "-0x132",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Pos.MC": {
+        "offset": "-0x131",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Pos.MR": {
+        "offset": "-0x130",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Pos.AML": {
+        "offset": "-0x12F",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Pos.AMC": {
+        "offset": "-0x12E",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Pos.AMR": {
+        "offset": "-0x12D",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Pos.ST": {
+        "offset": "-0x12C",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Condition": {
+        "offset": "-0x2C",
+        "type": "i16",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "MatchSharpness": {
+        "offset": "-0x30",
+        "type": "i16",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Jadedness": {
+        "offset": "-0x2E",
+        "type": "i16",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Morale": {
+        "offset": "-0x1C",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "IsInjured": {
+        "offset": "0x0",
+        "type": "listFlag",
+        "path": [
+          "-0x190"
+        ],
+        "elementOffset": "0x28",
+        "elementBytes": 4,
+        "scale": 1,
+        "maxLength": 64,
+        "verified": true
+      },
+      "IsBanned": {
+        "offset": null,
+        "type": "bool",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "IsRetiredFromInternational": {
+        "offset": null,
+        "type": "bool",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Contract.Club": {
+        "offset": "0x30",
+        "type": "entityPtr",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0xA8",
+          "0x10"
+        ],
+        "storeAt": {
+          "path": [
+            "0xA8"
+          ],
+          "offset": "0x10"
+        },
+        "storeTarget": [
+          "0x18",
+          "0x0"
+        ],
+        "members": {
+          "list": "0x38",
+          "siblingsPath": [
+            "0x30"
+          ],
+          "siblings": "0x18",
+          "donors": "Team",
+          "blockSizes": [144, 160, 192, 224, 256, 288, 320, 384, 448, 512]
+        },
+        "alsoStoreAt": [
+          {
+            "path": [
+              "0xA8"
+            ],
+            "offset": "0x18"
+          },
+          {
+            "offset": "-0x158"
+          },
+          {
+            "offset": "-0x150"
+          }
+        ]
+      },
+      "Contract.Wage": {
+        "offset": "0x20",
+        "type": "i32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0xA8"
+        ]
+      },
+      "Contract.Start": {
+        "offset": "0x44",
+        "type": "fmDate",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0xA8"
+        ]
+      },
+      "Contract.Expiry": {
+        "offset": "0x48",
+        "type": "fmDate",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0xA8"
+        ]
+      },
+      "Contract.SquadStatus": {
+        "offset": "0x54",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0xA8"
+        ],
+        "values": [0, 1, 2, 3, 4, 5, 7, 9, 10, 11, 13, 14, 15, 16, 17, 20, 21, 22]
+      },
+      "Contract.Joined": {
+        "offset": "0x4C",
+        "type": "fmDate",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0xA8"
+        ]
+      },
+      "Contract.SquadNumber": {
+        "offset": "0x5D",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0xA8"
+        ]
+      },
+      "Contract.TransferListed": {
+        "offset": "0x57",
+        "type": "bool",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0xA8"
+        ],
+        "mask": "0x1"
+      },
+      "Contract.LoanListed": {
+        "offset": "0x57",
+        "type": "bool",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0xA8"
+        ],
+        "mask": "0x2"
+      },
+      "Loan.Club": {
+        "offset": "0x30",
+        "type": "entityPtr",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0xB0",
+          "0x0",
+          "0x10"
+        ],
+        "readOnly": true
+      },
+      "Contract.ReleaseClause": {
+        "offset": "0x68",
+        "type": "i32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0xA8"
+        ],
+        "clause": "0x00",
+        "elementOffset": "0x0"
+      },
+      "LastClub": {
+        "offset": "0x108",
+        "type": "entityPtr",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Contract.AppearanceFee": {
+        "offset": "0x68",
+        "type": "i32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0xA8"
+        ],
+        "clause": "0x20",
+        "elementOffset": "0x0"
+      },
+      "Contract.GoalBonus": {
+        "offset": "0x68",
+        "type": "i32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0xA8"
+        ],
+        "clause": "0x21",
+        "elementOffset": "0x0"
+      },
+      "Contract.AssistBonus": {
+        "offset": "0x68",
+        "type": "i32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0xA8"
+        ],
+        "clause": "0x27",
+        "elementOffset": "0x0"
+      },
+      "Contract.CleanSheetBonus": {
+        "offset": "0x68",
+        "type": "i32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0xA8"
+        ],
+        "clause": "0x22",
+        "elementOffset": "0x0"
+      },
+      "Contract.UnusedSubFee": {
+        "offset": "0x68",
+        "type": "i32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0xA8"
+        ],
+        "clause": "0x26",
+        "elementOffset": "0x0"
+      },
+      "Contract.InternationalCapBonus": {
+        "offset": "0x68",
+        "type": "i32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0xA8"
+        ],
+        "clause": "0x25",
+        "elementOffset": "0x0"
+      },
+      "Contract.ReleaseClauseForeign": {
+        "offset": "0x68",
+        "type": "i32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0xA8"
+        ],
+        "clause": "0x10",
+        "elementOffset": "0x0"
+      },
+      "Contract.ReleaseClauseDomestic": {
+        "offset": "0x68",
+        "type": "i32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0xA8"
+        ],
+        "clause": "0x12",
+        "elementOffset": "0x0"
+      },
+      "Contract.RelegationReleaseClause": {
+        "offset": "0x68",
+        "type": "i32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0xA8"
+        ],
+        "clause": "0x01",
+        "elementOffset": "0x0"
+      },
+      "Contract.YearlyWageRise": {
+        "offset": "0x68",
+        "type": "i16",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0xA8"
+        ],
+        "clause": "0x03",
+        "elementOffset": "0x4"
+      },
+      "Contract.PromotionWageRise": {
+        "offset": "0x68",
+        "type": "i16",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0xA8"
+        ],
+        "clause": "0x04",
+        "elementOffset": "0x4"
+      },
+      "Contract.TopDivisionPromotionWageRise": {
+        "offset": "0x68",
+        "type": "i16",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0xA8"
+        ],
+        "clause": "0x0E",
+        "elementOffset": "0x4"
+      },
+      "Contract.RelegationWageDrop": {
+        "offset": "0x68",
+        "type": "i16",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0xA8"
+        ],
+        "clause": "0x05",
+        "elementOffset": "0x4"
+      },
+      "Contract.TopDivisionRelegationWageDrop": {
+        "offset": "0x68",
+        "type": "i16",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0xA8"
+        ],
+        "clause": "0x0F",
+        "elementOffset": "0x4"
+      },
+      "Contract.SellOnFee": {
+        "offset": "0x68",
+        "type": "i16",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0xA8"
+        ],
+        "clause": "0x08",
+        "elementOffset": "0x4"
+      },
+      "Contract.SellOnProfit": {
+        "offset": "0x68",
+        "type": "i16",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0xA8"
+        ],
+        "clause": "0x09",
+        "elementOffset": "0x4"
+      },
+      "Contract.OptionalExtension": {
+        "offset": "0x68",
+        "type": "i16",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0xA8"
+        ],
+        "clause": "0x16",
+        "elementOffset": "0x4"
+      },
+      "Contract.ExtensionAfterGames": {
+        "offset": "0x68",
+        "type": "i16",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0xA8"
+        ],
+        "clause": "0x0B",
+        "elementOffset": "0x4"
+      },
+      "Contract.ReleaseClauseHigherDivision": {
+        "offset": "0x68",
+        "type": "i32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0xA8"
+        ],
+        "clause": "0x11",
+        "elementOffset": "0x0"
+      },
+      "Contract.ReleaseClauseContinental": {
+        "offset": "0x68",
+        "type": "i32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0xA8"
+        ],
+        "clause": "0x1F",
+        "elementOffset": "0x0"
+      },
+      "Contract.NonPromotionReleaseClause": {
+        "offset": "0x68",
+        "type": "i32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0xA8"
+        ],
+        "clause": "0x02",
+        "elementOffset": "0x0"
+      },
+      "Contract.LandmarkGoalBonus": {
+        "offset": "0x68",
+        "type": "i32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0xA8"
+        ],
+        "clause": "0x0A",
+        "elementOffset": "0x0"
+      },
+      "Contract.LandmarkGoalBonusGoals": {
+        "offset": "0x68",
+        "type": "i16",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0xA8"
+        ],
+        "clause": "0x0A",
+        "elementOffset": "0x4"
+      },
+      "Contract.LandmarkAssistBonus": {
+        "offset": "0x68",
+        "type": "i32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0xA8"
+        ],
+        "clause": "0x28",
+        "elementOffset": "0x0"
+      },
+      "Contract.LandmarkAssistBonusAssists": {
+        "offset": "0x68",
+        "type": "i16",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0xA8"
+        ],
+        "clause": "0x28",
+        "elementOffset": "0x4"
+      },
+      "Contract.LandmarkGoalAssistBonus": {
+        "offset": "0x68",
+        "type": "i32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0xA8"
+        ],
+        "clause": "0x29",
+        "elementOffset": "0x0"
+      },
+      "Contract.LandmarkGoalAssistBonusCount": {
+        "offset": "0x68",
+        "type": "i16",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0xA8"
+        ],
+        "clause": "0x29",
+        "elementOffset": "0x4"
+      },
+      "Contract.WageAfterLeagueGames": {
+        "offset": "0x68",
+        "type": "i32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0xA8"
+        ],
+        "clause": "0x0D",
+        "elementOffset": "0x0"
+      },
+      "Contract.WageAfterLeagueGamesCount": {
+        "offset": "0x68",
+        "type": "i16",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0xA8"
+        ],
+        "clause": "0x0D",
+        "elementOffset": "0x4"
+      },
+      "Contract.WageAfterCaps": {
+        "offset": "0x68",
+        "type": "i32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0xA8"
+        ],
+        "clause": "0x13",
+        "elementOffset": "0x0"
+      },
+      "Contract.WageAfterCapsCount": {
+        "offset": "0x68",
+        "type": "i16",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0xA8"
+        ],
+        "clause": "0x13",
+        "elementOffset": "0x4"
+      },
+      "Contract.AwardBonus1Award": {
+        "offset": "0x0",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0xA8",
+          "0x98"
+        ],
+        "type": "entityPtr",
+        "readOnly": true,
+        "entry": {
+          "stride": 16,
+          "index": 0,
+          "valueOffset": "0x0"
+        }
+      },
+      "Contract.AwardBonus1": {
+        "offset": "0x0",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0xA8",
+          "0x98"
+        ],
+        "type": "i32",
+        "entry": {
+          "stride": 16,
+          "index": 0,
+          "valueOffset": "0x8"
+        }
+      },
+      "Contract.AwardBonus2Award": {
+        "offset": "0x0",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0xA8",
+          "0x98"
+        ],
+        "type": "entityPtr",
+        "readOnly": true,
+        "entry": {
+          "stride": 16,
+          "index": 1,
+          "valueOffset": "0x0"
+        }
+      },
+      "Contract.AwardBonus2": {
+        "offset": "0x0",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0xA8",
+          "0x98"
+        ],
+        "type": "i32",
+        "entry": {
+          "stride": 16,
+          "index": 1,
+          "valueOffset": "0x8"
+        }
+      },
+      "Contract.AwardBonus3Award": {
+        "offset": "0x0",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0xA8",
+          "0x98"
+        ],
+        "type": "entityPtr",
+        "readOnly": true,
+        "entry": {
+          "stride": 16,
+          "index": 2,
+          "valueOffset": "0x0"
+        }
+      },
+      "Contract.AwardBonus3": {
+        "offset": "0x0",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0xA8",
+          "0x98"
+        ],
+        "type": "i32",
+        "entry": {
+          "stride": 16,
+          "index": 2,
+          "valueOffset": "0x8"
+        }
+      },
+      "Contract.Happiness": {
+        "offset": "0x5A",
+        "type": "i8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0xA8"
+        ]
+      },
+      "Contract.PlayingTimeHappiness": {
+        "offset": "0x5C",
+        "type": "i8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0xA8"
+        ]
+      },
+      "Contract.UnhappinessReasons": {
+        "offset": null,
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Transfer.FutureClub": {
+        "offset": null,
+        "type": "entityPtr",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Transfer.FutureDate": {
+        "offset": null,
+        "type": "fmDate",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Transfer.FutureFee": {
+        "offset": null,
+        "type": "i64",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Ethnicity": {
+        "offset": "0x8D",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "ShirtName": {
+        "offset": "-0x198",
+        "type": "fmString",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "BodyType": {
+        "offset": "-0x58",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "values": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ]
+      },
+      "InternationalRetirementDate": {
+        "offset": "0x28",
+        "type": "fmDate",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "-0x168"
+        ]
+      },
+      "PreferredCentralPosition": {
+        "offset": "-0x12",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "DateWhenMovedToBasedNation": {
+        "offset": "0x120",
+        "type": "fmDate",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "CityOfBirth": {
+        "offset": "0x80",
+        "type": "entityPtr",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "DateJoined": {
+        "offset": "0x11C",
+        "type": "fmDate",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "InternationalApps": {
+        "offset": "0x134",
+        "type": "i16",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "IsFemale": {
+        "offset": "0x19",
+        "type": "bool",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "mask": "0x10"
+      },
+      "InternationalGoals": {
+        "offset": "0x136",
+        "type": "i16",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "U21InternationalApps": {
+        "offset": "0x138",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "U21InternationalGoals": {
+        "offset": "0x139",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "DefaultLanguage": {
+        "offset": "0x0",
+        "type": "entityPtr",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0x68",
+          "0x48"
+        ]
+      }
+    },
+    "Staff": {
+      "Id": {
+        "offset": "0xC",
+        "type": "i32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "FirstName": {
+        "offset": "0x0",
+        "type": "fmString",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0x50"
+        ]
+      },
+      "LastName": {
+        "offset": "0x0",
+        "type": "fmString",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0x58"
+        ]
+      },
+      "DateOfBirth": {
+        "offset": "0x88",
+        "type": "fmDate",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Nation": {
+        "offset": "0x68",
+        "type": "entityPtr",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Role": {
+        "offset": "-0x22",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "values": [
+          0,
+          2,
+          3,
+          4,
+          6,
+          8,
+          10,
+          12,
+          14,
+          16,
+          17,
+          20,
+          21,
+          22,
+          26,
+          34,
+          35,
+          38,
+          40,
+          44,
+          46,
+          48,
+          50,
+          58,
+          60,
+          62,
+          64,
+          66,
+          80,
+          86,
+          88
+        ]
+      },
+      "CurrentAbility": {
+        "offset": "-0x26",
+        "type": "i16",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "PotentialAbility": {
+        "offset": "-0x24",
+        "type": "i16",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Reputation.Current": {
+        "offset": "-0x2A",
+        "type": "i16",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Reputation.Home": {
+        "offset": "-0x2C",
+        "type": "i16",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Reputation.World": {
+        "offset": "-0x28",
+        "type": "i16",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Coach.Attacking": {
+        "offset": "-0xCE",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Coach.Defending": {
+        "offset": "-0xCD",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Coach.Fitness": {
+        "offset": "-0xCC",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Coach.GKDistribution": {
+        "offset": null,
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Coach.GKHandling": {
+        "offset": null,
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Coach.GKShotStopping": {
+        "offset": null,
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Coach.Mental": {
+        "offset": null,
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Coach.Tactical": {
+        "offset": "-0xC9",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Coach.Technical": {
+        "offset": "-0xCA",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Coach.WorkingWithYoungsters": {
+        "offset": "-0xE4",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Mental.Adaptability": {
+        "offset": "0x70",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Mental.Determination": {
+        "offset": "-0xE3",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Mental.LevelOfDiscipline": {
+        "offset": "-0xEC",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Mental.Motivating": {
+        "offset": "-0xD1",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Mental.PeopleManagement": {
+        "offset": "-0xD2",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Knowledge.JudgingPlayerAbility": {
+        "offset": "-0xD4",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Knowledge.JudgingPlayerPotential": {
+        "offset": "-0xD3",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Knowledge.JudgingStaffAbility": {
+        "offset": "-0xBE",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Knowledge.Negotiating": {
+        "offset": "-0xBF",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Knowledge.TacticalKnowledge": {
+        "offset": "-0xCF",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Knowledge.Physiotherapy": {
+        "offset": "-0xD0",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Knowledge.SportsScience": {
+        "offset": "-0xC1",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Contract.Club": {
+        "offset": "0x30",
+        "type": "entityPtr",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0xA8",
+          "0x10"
+        ],
+        "readOnly": true
+      },
+      "Contract.Wage": {
+        "offset": "0x20",
+        "type": "i32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0xA8"
+        ]
+      },
+      "Contract.Expiry": {
+        "offset": "0x48",
+        "type": "fmDate",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0xA8"
+        ]
+      },
+      "Looks.SkinTone": {
+        "offset": "0x90",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Looks.HairColour": {
+        "offset": "0x8E",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Looks.HairLength": {
+        "offset": "0x8F",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Ethnicity": {
+        "offset": "0x8D",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "BuyingPlayers": {
+        "offset": "-0xE2",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Business": {
+        "offset": "-0xEF",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Possession": {
+        "offset": "-0xCB",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "SetPieces": {
+        "offset": "-0xBD",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "DirtinessAllowance": {
+        "offset": "-0xC8",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Depth": {
+        "offset": "-0xDD",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Directness": {
+        "offset": "-0xED",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Flexibility": {
+        "offset": "-0xDB",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "HardnessOfTraining": {
+        "offset": "-0xDA",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Interference": {
+        "offset": "-0xEA",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "MindGames": {
+        "offset": "-0xE1",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "SideOfGameWillingToWork": {
+        "offset": "-0x16",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "AttackingFormation": {
+        "offset": "-0x1E",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Patience": {
+        "offset": "-0xE7",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "CoachingStyle": {
+        "offset": "-0x17",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "DefensiveFormation": {
+        "offset": "-0x1F",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Goalkeeping": {
+        "offset": "-0xD5",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "AnalysingData": {
+        "offset": "-0xC4",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "PreferredFormation": {
+        "offset": "-0x21",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "TriggerPress": {
+        "offset": "-0xE6",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "SecondPreferredFormation": {
+        "offset": "-0x20",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Versatility": {
+        "offset": "-0xC5",
+        "type": "u8",
+        "scale": 5,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Resources": {
+        "offset": "-0xE5",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "SquadRotation": {
+        "offset": "-0xD9",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Tempo": {
+        "offset": "-0xD8",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Width": {
+        "offset": "-0xD7",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "AttackingFormationOutOfPossession": {
+        "offset": "-0x1A",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "DefensiveFormationOutOfPossession": {
+        "offset": "-0x1B",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Height": {
+        "offset": "-0x5A",
+        "type": "i16",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "PreferredSetPieceDefensiveMarking": {
+        "offset": "-0xF",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "PreferredSetPieceDeliveryTarget": {
+        "offset": "-0x10",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "PreferredSetPieceAttackingNumbers": {
+        "offset": "-0xE",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "PreferredSetPieceDefensiveNumbers": {
+        "offset": "-0xD",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "PreferredSetPieceDeliveryType": {
+        "offset": "-0x12",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "PreferredSetPiecePostDefence": {
+        "offset": "-0x11",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "PreferredSetPieceDefendingFreeKicks": {
+        "offset": "-0xC",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "PreferredFormationOutOfPossession": {
+        "offset": "-0x1D",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "SecondPreferredFormationOutOfPossession": {
+        "offset": "-0x1C",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "DateWhenMovedToBasedNation": {
+        "offset": "0x120",
+        "type": "fmDate",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Ambition": {
+        "offset": "0x71",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "CityOfBirth": {
+        "offset": "0x80",
+        "type": "entityPtr",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "DateJoined": {
+        "offset": "0x11C",
+        "type": "fmDate",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "CommonName": {
+        "offset": "0x0",
+        "type": "fmString",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0x60"
+        ]
+      },
+      "Controversy": {
+        "offset": "0x77",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "InternationalApps": {
+        "offset": "0x134",
+        "type": "i16",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "InternationalGoals": {
+        "offset": "0x136",
+        "type": "i16",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Loyalty": {
+        "offset": "0x72",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Pressure": {
+        "offset": "0x73",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Professionalism": {
+        "offset": "0x74",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Sportsmanship": {
+        "offset": "0x75",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Temperament": {
+        "offset": "0x76",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "U21InternationalApps": {
+        "offset": "0x138",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "U21InternationalGoals": {
+        "offset": "0x139",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "DefaultLanguage": {
+        "offset": "0x0",
+        "type": "entityPtr",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0x68",
+          "0x48"
+        ]
+      }
+    },
+    "Club": {
+      "Id": {
+        "offset": "0xC",
+        "type": "i32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Name": {
+        "offset": "0xC0",
+        "type": "fmString",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "ShortName": {
+        "offset": "0xC8",
+        "type": "fmString",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Nation": {
+        "offset": "0xD8",
+        "type": "entityPtr",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "League": {
+        "offset": "0x50",
+        "type": "entityPtr",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0x18",
+          "0x0"
+        ],
+        "readOnly": true
+      },
+      "Reputation": {
+        "offset": "0xA8",
+        "type": "i16",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0x18",
+          "0x0"
+        ]
+      },
+      "TeamCohesion": {
+        "offset": null,
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Finance.Balance": {
+        "offset": "0xC",
+        "type": "i32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0x150"
+        ]
+      },
+      "Finance.TransferBudget": {
+        "offset": "0x7C4",
+        "type": "i32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0x150"
+        ]
+      },
+      "Finance.WageBudget": {
+        "offset": "0x808",
+        "type": "i32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0x150"
+        ]
+      },
+      "Finance.MaxWage": {
+        "offset": null,
+        "type": "i64",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Finance.TicketPrice": {
+        "offset": "0x10",
+        "type": "f32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0x150"
+        ]
+      },
+      "Finance.SeasonTicketPrice": {
+        "offset": "0x14",
+        "type": "f32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0x150"
+        ]
+      },
+      "Facilities.Training": {
+        "offset": "0x120",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0x100"
+        ]
+      },
+      "Facilities.Youth": {
+        "offset": "0x12B",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0x100"
+        ]
+      },
+      "Facilities.Corporate": {
+        "offset": "0x8A9",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0x150"
+        ]
+      },
+      "Facilities.YouthRecruitment": {
+        "offset": "0x12D",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0x100"
+        ]
+      },
+      "Facilities.JuniorCoaching": {
+        "offset": "0x12C",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0x100"
+        ]
+      },
+      "Kit.PrimaryColour": {
+        "offset": null,
+        "type": "utf16Ptr",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Kit.SecondaryColour": {
+        "offset": null,
+        "type": "utf16Ptr",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Stadium.Name": {
+        "offset": "0x40",
+        "type": "fmString",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0x18",
+          "0x0",
+          "0x78"
+        ]
+      },
+      "Stadium.Capacity": {
+        "offset": "0x7C",
+        "type": "i32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0x18",
+          "0x0",
+          "0x78"
+        ]
+      },
+      "Standing.Position": {
+        "offset": null,
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Standing.Played": {
+        "offset": null,
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Standing.Won": {
+        "offset": null,
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Standing.Drawn": {
+        "offset": null,
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Standing.Lost": {
+        "offset": null,
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Standing.GoalsFor": {
+        "offset": null,
+        "type": "i16",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Standing.GoalsAgainst": {
+        "offset": null,
+        "type": "i16",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Standing.Points": {
+        "offset": null,
+        "type": "i16",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Finance.EmbargoStart": {
+        "offset": "0x24",
+        "type": "fmDate",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0x150"
+        ]
+      },
+      "Finance.EmbargoEnd": {
+        "offset": "0x28",
+        "type": "fmDate",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0x150"
+        ]
+      },
+      "Finance.EmbargoAppeal": {
+        "offset": "0x2C",
+        "type": "fmDate",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0x150"
+        ]
+      },
+      "Stadium": {
+        "offset": "0x78",
+        "type": "entityPtr",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0x18",
+          "0x0"
+        ],
+        "readOnly": true
+      },
+      "SecondPreferredFormation": {
+        "offset": "0x75",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0xB0"
+        ]
+      },
+      "AttackingFormation": {
+        "offset": "0x77",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0xB0"
+        ]
+      },
+      "BasedNation": {
+        "offset": "0xE8",
+        "type": "entityPtr",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "ContinentalCupNation": {
+        "offset": "0xF0",
+        "type": "entityPtr",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "City": {
+        "offset": "0xF8",
+        "type": "entityPtr",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "DefensiveFormation": {
+        "offset": "0x76",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0xB0"
+        ]
+      },
+      "LocalRegion": {
+        "offset": "0x38",
+        "type": "entityPtr",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0xF8"
+        ]
+      },
+      "Morale": {
+        "offset": "0x121",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0x100"
+        ]
+      },
+      "PreferredFormation": {
+        "offset": "0x74",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0xB0"
+        ]
+      },
+      "Status": {
+        "offset": "0x16A",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "values": [
+          0,
+          1,
+          2,
+          3,
+          20
+        ]
+      },
+      "NumberOfSeasonTicketHolders": {
+        "offset": "0xC0",
+        "type": "i32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0x100"
+        ]
+      },
+      "SixLetterName": {
+        "offset": "0x0",
+        "type": "fmString",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0x100"
+        ]
+      },
+      "TrainingGround": {
+        "offset": "0x140",
+        "type": "entityPtr",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "YearFounded": {
+        "offset": "0xD8",
+        "type": "i16",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0x100"
+        ]
+      },
+      "YouthImportance": {
+        "offset": "0x126",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0x100"
+        ]
+      },
+      "Captain": {
+        "offset": "0x88",
+        "type": "entityPtr",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0x18",
+          "0x0"
+        ]
+      },
+      "ViceCaptain": {
+        "offset": "0x90",
+        "type": "entityPtr",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0x18",
+          "0x0"
+        ]
+      },
+      "OtherDivision": {
+        "offset": "0x68",
+        "type": "entityPtr",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0x18",
+          "0x0"
+        ]
+      },
+      "WeekendHomeMatchDay": {
+        "offset": "0x115",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0x18",
+          "0x0",
+          "0xA0"
+        ]
+      },
+      "MidweekHomeMatchDay": {
+        "offset": "0x116",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0x18",
+          "0x0",
+          "0xA0"
+        ]
+      }
+    },
+    "Competition": {
+      "Id": {
+        "offset": "0xC",
+        "type": "i32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Name": {
+        "offset": "0x40",
+        "type": "fmString",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "ShortName": {
+        "offset": "0x48",
+        "type": "fmString",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Nation": {
+        "offset": "0x60",
+        "type": "entityPtr",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Reputation": {
+        "offset": "0x188",
+        "type": "i16",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "PrizeMoney": {
+        "offset": null,
+        "type": "i64",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "TrophyType": {
+        "offset": "0x100",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "LowestOfficialCategoryAllowed": {
+        "offset": "0x102",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "PlayerGender": {
+        "offset": "0xF9",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "BackgroundColour": {
+        "offset": "0x134",
+        "type": "i32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Continent": {
+        "offset": "0x58",
+        "type": "entityPtr",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "EastBoundaryRegionalDivision": {
+        "offset": "0x98",
+        "type": "entityPtr",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "ForegroundColour": {
+        "offset": "0x130",
+        "type": "i32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "MinimumPitchLength": {
+        "offset": "0x164",
+        "type": "i16",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "MinimumPitchWidth": {
+        "offset": "0x166",
+        "type": "i16",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "MaximumPitchLength": {
+        "offset": "0x168",
+        "type": "i16",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "MaximumPitchWidth": {
+        "offset": "0x16A",
+        "type": "i16",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "NorthBoundaryRegionalDivision": {
+        "offset": "0x80",
+        "type": "entityPtr",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "OverridenSubsRules": {
+        "offset": "0xFD",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "ParentCompetition": {
+        "offset": "0x68",
+        "type": "entityPtr",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "SouthBoundaryRegionalDivision": {
+        "offset": "0x88",
+        "type": "entityPtr",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "UsesSeatedStadiumsOnly": {
+        "offset": "0xFC",
+        "type": "bool",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "TrimColour": {
+        "offset": "0x138",
+        "type": "i32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "UsesExtraOfficials": {
+        "offset": "0xFB",
+        "type": "bool",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "WestBoundaryRegionalDivision": {
+        "offset": "0x90",
+        "type": "entityPtr",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Type": {
+        "offset": "0xF8",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "DivisionLevel": {
+        "offset": "0x1AA",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "WinterBallColour": {
+        "offset": "0x15C",
+        "type": "i32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "WinterBallEndDate": {
+        "offset": "0x154",
+        "type": "fmDate",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "WinterBallStartDate": {
+        "offset": "0x150",
+        "type": "fmDate",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      }
+    },
+    "Nation": {
+      "Id": {
+        "offset": "0xC",
+        "type": "i32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Name": {
+        "offset": "0x18",
+        "type": "fmString",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Continent": {
+        "offset": null,
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Reputation": {
+        "offset": "0xA8",
+        "type": "i16",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0x108",
+          "0x18",
+          "0x0"
+        ]
+      },
+      "Rules.EuFreeMovement": {
+        "offset": null,
+        "type": "bool",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Rules.WorkPermitsForNonEu": {
+        "offset": null,
+        "type": "bool",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Rules.MaxNonEuInSquad": {
+        "offset": null,
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "ThreeLetterName": {
+        "offset": "0x28",
+        "type": "fmString",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "YouthRating": {
+        "offset": "0x86C",
+        "type": "i16",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0x108"
+        ]
+      },
+      "AttackingFormation": {
+        "offset": "0x77",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0x108",
+          "0xB0"
+        ]
+      },
+      "YearAssociationFormed": {
+        "offset": "0x868",
+        "type": "i16",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0x108"
+        ]
+      },
+      "Attacking": {
+        "offset": "0x889",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0x108"
+        ]
+      },
+      "Continent_Ncti": {
+        "offset": "0xF0",
+        "type": "entityPtr",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Currency": {
+        "offset": "0x100",
+        "type": "entityPtr",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Depth": {
+        "offset": "0x88A",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0x108"
+        ]
+      },
+      "DefensiveFormation": {
+        "offset": "0x76",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0x108",
+          "0xB0"
+        ]
+      },
+      "Directness": {
+        "offset": "0x88B",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0x108"
+        ]
+      },
+      "EconomicFactor": {
+        "offset": "0x1F0",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "FaFinancialPower": {
+        "offset": "0x883",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0x108"
+        ]
+      },
+      "YearAffiliated": {
+        "offset": "0x864",
+        "type": "i16",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0x108"
+        ]
+      },
+      "YearAffiliatedToFederation": {
+        "offset": "0x866",
+        "type": "i16",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0x108"
+        ]
+      },
+      "WorldwideGoverningBodyFullMember": {
+        "offset": "0x87F",
+        "type": "bool",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0x108"
+        ]
+      },
+      "Flamboyancy": {
+        "offset": "0x88C",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0x108"
+        ]
+      },
+      "Flexibility": {
+        "offset": "0x88D",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0x108"
+        ]
+      },
+      "ForeignManagerLikelihood": {
+        "offset": "0x886",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0x108"
+        ]
+      },
+      "FaPatience": {
+        "offset": "0x885",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0x108"
+        ]
+      },
+      "FreeRoles": {
+        "offset": "0x88E",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0x108"
+        ]
+      },
+      "RankingPoints": {
+        "offset": "0x274",
+        "type": "f32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0x108"
+        ]
+      },
+      "GainNationalityType": {
+        "offset": "0x1EB",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "values": [
+          1,
+          2
+        ]
+      },
+      "GameImportance": {
+        "offset": "0x87D",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0x108"
+        ]
+      },
+      "Marking": {
+        "offset": "0x88F",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0x108"
+        ]
+      },
+      "MaxYouthAge": {
+        "offset": "0x884",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0x108"
+        ]
+      },
+      "NationalStadium": {
+        "offset": "0x118",
+        "type": "entityPtr",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "NationalityName": {
+        "offset": "0x30",
+        "type": "fmString",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Offside": {
+        "offset": "0x890",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0x108"
+        ]
+      },
+      "PreferredFormation": {
+        "offset": "0x74",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0x108",
+          "0xB0"
+        ]
+      },
+      "Pressing": {
+        "offset": "0x891",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0x108"
+        ]
+      },
+      "ShortName": {
+        "offset": "0x20",
+        "type": "fmString",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "StateOfDevelopment": {
+        "offset": "0x1EC",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "SecondPreferredFormation": {
+        "offset": "0x75",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0x108",
+          "0xB0"
+        ]
+      },
+      "SittingBack": {
+        "offset": "0x892",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0x108"
+        ]
+      },
+      "Tempo": {
+        "offset": "0x893",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0x108"
+        ]
+      },
+      "AllowMultipleAssistantManagers": {
+        "offset": "0x87E",
+        "type": "bool",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0x108"
+        ]
+      },
+      "UseOfPlaymaker": {
+        "offset": "0x894",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0x108"
+        ]
+      },
+      "Width": {
+        "offset": "0x895",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0x108"
+        ]
+      },
+      "Nickname": {
+        "offset": "0x90",
+        "type": "fmString",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0x108",
+          "0xB0"
+        ]
+      }
+    },
+    "Stadium": {
+      "Id": {
+        "offset": "0xC",
+        "type": "i32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Name": {
+        "offset": "0x40",
+        "type": "fmString",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "DateOfCurrentOwnership": {
+        "offset": "0x38",
+        "type": "fmDate",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "BuildDate": {
+        "offset": "0x30",
+        "type": "fmDate",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "CapacityForAllSeaterCompetitions": {
+        "offset": "0x88",
+        "type": "i32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "ContinentalName": {
+        "offset": "0x48",
+        "type": "fmString",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Capacity": {
+        "offset": "0x7C",
+        "type": "i32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "City": {
+        "offset": "0x60",
+        "type": "entityPtr",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "StadiumDecay": {
+        "offset": "0xAA",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "ExpansionCapacity": {
+        "offset": "0x8C",
+        "type": "i32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Environment": {
+        "offset": "0xB0",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "PitchLengthForInternationalMatches": {
+        "offset": "0x9C",
+        "type": "i16",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Latitude": {
+        "offset": "0x70",
+        "type": "f32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Longitude": {
+        "offset": "0x74",
+        "type": "f32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "MinimumPitchLength": {
+        "offset": "0xA0",
+        "type": "i16",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "MinimumPitchWidth": {
+        "offset": "0xA2",
+        "type": "i16",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "MaximumPitchLength": {
+        "offset": "0xA4",
+        "type": "i16",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "MaximumPitchWidth": {
+        "offset": "0xA6",
+        "type": "i16",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "NearbyStadium": {
+        "offset": "0x68",
+        "type": "entityPtr",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Nation": {
+        "offset": "0x20",
+        "type": "entityPtr",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0x60"
+        ]
+      },
+      "Owner": {
+        "offset": "0x90",
+        "type": "entityPtr",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "PitchRelayRequiredDate": {
+        "offset": "0x2C",
+        "type": "fmDate",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "PitchRecoveryRate": {
+        "offset": "0xAE",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "PitchCondition": {
+        "offset": "0xA8",
+        "type": "i16",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "PitchType": {
+        "offset": "0xAD",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "values": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ]
+      },
+      "PitchWidth": {
+        "offset": "0x9A",
+        "type": "i16",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "ReBuildDate": {
+        "offset": "0x34",
+        "type": "fmDate",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "SeatColour": {
+        "offset": "0x78",
+        "type": "i32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "SeatingCapacity": {
+        "offset": "0x80",
+        "type": "i32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "State": {
+        "offset": "0xAF",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "values": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ]
+      },
+      "UsedByNationalU19Team": {
+        "offset": "0xB3",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "UsedByNationalU21Team": {
+        "offset": "0xB2",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "UsedCapacity": {
+        "offset": "0x84",
+        "type": "i32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "UsedByNationalTeam": {
+        "offset": "0xB1",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "PitchWidthForInternationalMatches": {
+        "offset": "0x9E",
+        "type": "i16",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      }
+    },
+    "City": {
+      "Id": {
+        "offset": "0xC",
+        "type": "i32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Name": {
+        "offset": "0x18",
+        "type": "fmString",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Altitude": {
+        "offset": "0x50",
+        "type": "i16",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Attraction": {
+        "offset": "0x54",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "InhabitantsRange": {
+        "offset": "0x52",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Latitude": {
+        "offset": "0x48",
+        "type": "f32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Language": {
+        "offset": "0x30",
+        "type": "entityPtr",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Longitude": {
+        "offset": "0x4C",
+        "type": "f32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "LocalRegion": {
+        "offset": "0x38",
+        "type": "entityPtr",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Nation": {
+        "offset": "0x20",
+        "type": "entityPtr",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Weather": {
+        "offset": "0x28",
+        "type": "entityPtr",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      }
+    },
+    "Team": {
+      "Id": {
+        "offset": "0xC",
+        "type": "i32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Club": {
+        "offset": "0x30",
+        "type": "entityPtr",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "readOnly": true
+      },
+      "Captain": {
+        "offset": "0x88",
+        "type": "entityPtr",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Division": {
+        "offset": "0x50",
+        "type": "entityPtr",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "MidweekHomeMatchDay": {
+        "offset": "0x116",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0xA0"
+        ]
+      },
+      "OtherDivision": {
+        "offset": "0x68",
+        "type": "entityPtr",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Reputation": {
+        "offset": "0xA8",
+        "type": "i16",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Stadium": {
+        "offset": "0x78",
+        "type": "entityPtr",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "ViceCaptain": {
+        "offset": "0x90",
+        "type": "entityPtr",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "WeekendHomeMatchDay": {
+        "offset": "0x115",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "path": [
+          "0xA0"
+        ]
+      }
+    },
+    "Continent": {
+      "Id": {
+        "offset": "0xC",
+        "type": "i32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Name": {
+        "offset": "0x18",
+        "type": "fmString",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "ThreeLetterName": {
+        "offset": "0x20",
+        "type": "fmString",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "BackgroundColour": {
+        "offset": "0x4C",
+        "type": "i32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "ForegroundColour": {
+        "offset": "0x48",
+        "type": "i32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "TrimColour": {
+        "offset": "0x50",
+        "type": "i32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "FederationName": {
+        "offset": "0x30",
+        "type": "fmString",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "RegionalStrength": {
+        "offset": "0xE4",
+        "type": "f32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "ShortFederationName": {
+        "offset": "0x40",
+        "type": "fmString",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      }
+    },
+    "LocalRegion": {
+      "Id": {
+        "offset": "0xC",
+        "type": "i32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Name": {
+        "offset": "0x18",
+        "type": "fmString",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Nation": {
+        "offset": "0x48",
+        "type": "entityPtr",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Population": {
+        "offset": "0x58",
+        "type": "i32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Weather": {
+        "offset": "0x50",
+        "type": "entityPtr",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      }
+    },
+    "Award": {
+      "Id": {
+        "offset": "0xC",
+        "type": "i32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Name": {
+        "offset": "0x30",
+        "type": "fmString",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "AnnouncementDate": {
+        "offset": "0x4C",
+        "type": "fmDate",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "AllowPreviousWinner": {
+        "offset": "0x8C",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "BackgroundColour": {
+        "offset": "0x1C",
+        "type": "i32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Based": {
+        "offset": "0x87",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Continent": {
+        "offset": "0x50",
+        "type": "entityPtr",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "AwardDate": {
+        "offset": "0x48",
+        "type": "fmDate",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "AwardPeriod": {
+        "offset": "0x86",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "values": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          8
+        ]
+      },
+      "ForegroundColour": {
+        "offset": "0x18",
+        "type": "i32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Formation": {
+        "offset": "0x92",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "MinimumAge": {
+        "offset": "0x94",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "MinimumPercentageOfGamesPlayed": {
+        "offset": "0x97",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Competition": {
+        "offset": "0x58",
+        "type": "entityPtr",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Nation": {
+        "offset": "0x60",
+        "type": "entityPtr",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "NumberOfPlacings": {
+        "offset": "0x8F",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Position": {
+        "offset": "0x7C",
+        "type": "i32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "values": [
+          0,
+          1,
+          2,
+          12,
+          30,
+          96,
+          128,
+          6144,
+          14336,
+          16256,
+          16384
+        ]
+      },
+      "RunBy": {
+        "offset": "0x89",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Reputation": {
+        "offset": "0x80",
+        "type": "i16",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "LocalRegion": {
+        "offset": "0x68",
+        "type": "entityPtr",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "AwardRecipientType": {
+        "offset": "0x8D",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "values": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          6,
+          7,
+          8
+        ]
+      },
+      "Voting": {
+        "offset": "0x84",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "values": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ]
+      },
+      "ShortName": {
+        "offset": "0x38",
+        "type": "fmString",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Side": {
+        "offset": "0x88",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "UseStatsFrom": {
+        "offset": "0x8B",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "TrimColour": {
+        "offset": "0x20",
+        "type": "i32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "VotingFormat": {
+        "offset": "0x8E",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "WinnerHomeReputation": {
+        "offset": "0x95",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "WinnerWorldReputation": {
+        "offset": "0x96",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "MaximumAge": {
+        "offset": "0x93",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      }
+    },
+    "Injury": {
+      "Id": {
+        "offset": "0xC",
+        "type": "i32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Name": {
+        "offset": "0x18",
+        "type": "fmString",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "ExtraDaysMen": {
+        "offset": "0x3A",
+        "type": "i16",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "MinimumDaysMen": {
+        "offset": "0x38",
+        "type": "i16",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "OccurrenceRatio": {
+        "offset": "0x30",
+        "type": "f32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "SentenceName": {
+        "offset": "0x20",
+        "type": "fmString",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "ExtraDaysWomen": {
+        "offset": "0x4E",
+        "type": "i16",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "MinimumDaysWomen": {
+        "offset": "0x4C",
+        "type": "i16",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Seriousness": {
+        "offset": "0x6C",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "SubClassification": {
+        "offset": "0x65",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "values": [
+          253,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          27,
+          28,
+          29,
+          30,
+          31,
+          32,
+          33,
+          34,
+          35,
+          36,
+          38,
+          39,
+          40,
+          41,
+          43,
+          44,
+          45,
+          46,
+          47,
+          48
+        ]
+      }
+    },
+    "Language": {
+      "Id": {
+        "offset": "0xC",
+        "type": "i32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Name": {
+        "offset": "0x18",
+        "type": "fmString",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "LanguageDifficulty": {
+        "offset": "0x3C",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "LanguageFamily": {
+        "offset": "0x34",
+        "type": "i16",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "LanguageInfluence": {
+        "offset": "0x3B",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Nation": {
+        "offset": "0x28",
+        "type": "entityPtr",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      }
+    },
+    "MediaSource": {
+      "Id": {
+        "offset": "0xC",
+        "type": "i32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Name": {
+        "offset": "0x18",
+        "type": "fmString",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "AttendsPressConferences": {
+        "offset": "0xC3",
+        "type": "bool",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Continent": {
+        "offset": "0xB8",
+        "type": "entityPtr",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "City": {
+        "offset": "0xB0",
+        "type": "entityPtr",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "IsFake": {
+        "offset": "0xC2",
+        "type": "bool",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period": {
+        "offset": "0xE0",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "values": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ]
+      },
+      "Scope": {
+        "offset": "0xE1",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false,
+        "values": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ]
+      },
+      "Style": {
+        "offset": "0xC0",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      }
+    },
+    "Derby": {
+      "Id": {
+        "offset": "0xC",
+        "type": "i32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Name": {
+        "offset": "0x18",
+        "type": "fmString",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "AlternativeName": {
+        "offset": "0x30",
+        "type": "fmString",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "AlternativeShortName": {
+        "offset": "0x28",
+        "type": "fmString",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "NationalReputation": {
+        "offset": "0x5D",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "ShortName": {
+        "offset": "0x20",
+        "type": "fmString",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Team1": {
+        "offset": "0x40",
+        "type": "entityPtr",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Team2": {
+        "offset": "0x48",
+        "type": "entityPtr",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "WorldReputation": {
+        "offset": "0x5C",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      }
+    },
+    "StageName": {
+      "Id": {
+        "offset": "0xC",
+        "type": "i32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Name": {
+        "offset": "0x18",
+        "type": "fmString",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "PluralName": {
+        "offset": "0x28",
+        "type": "fmString",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "ShortName": {
+        "offset": "0x20",
+        "type": "fmString",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      }
+    },
+    "Weather": {
+      "Id": {
+        "offset": "0xC",
+        "type": "i32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Name": {
+        "offset": "0x18",
+        "type": "fmString",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period1Dry": {
+        "offset": "0x27",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period1Wet": {
+        "offset": "0x28",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period1Drizzle": {
+        "offset": "0x29",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period1Shower": {
+        "offset": "0x2A",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period1DownPour": {
+        "offset": "0x2B",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period1StartDay": {
+        "offset": "0x20",
+        "type": "i16",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period1Freezing7To0Celsius": {
+        "offset": "0x2E",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period1Cold1To6Celsius": {
+        "offset": "0x2F",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period1Mild7To13Celsius": {
+        "offset": "0x30",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period1Fine14To21Celsius": {
+        "offset": "0x31",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period1Warm22To28Celsius": {
+        "offset": "0x32",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period1Hot29To34Celsius": {
+        "offset": "0x33",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period1VeryHot35To42Celsius": {
+        "offset": "0x34",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period1ExtremelyHot43CelsiusAndAbove": {
+        "offset": "0x35",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period1ExtremelyFreezing16CelsiusAndBelow": {
+        "offset": "0x2C",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period1VeryFreezing15To8Celsius": {
+        "offset": "0x2D",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period1Calm": {
+        "offset": "0x22",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period1Breezy": {
+        "offset": "0x23",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period1Gusty": {
+        "offset": "0x24",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period1Strong": {
+        "offset": "0x25",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period1Gale": {
+        "offset": "0x26",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period2Dry": {
+        "offset": "0x3F",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period2Wet": {
+        "offset": "0x40",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period2Drizzle": {
+        "offset": "0x41",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period2Shower": {
+        "offset": "0x42",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period2DownPour": {
+        "offset": "0x43",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period2StartDay": {
+        "offset": "0x38",
+        "type": "i16",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period2Freezing7To0Celsius": {
+        "offset": "0x46",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period2Cold1To6Celsius": {
+        "offset": "0x47",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period2Mild7To13Celsius": {
+        "offset": "0x48",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period2Fine14To21Celsius": {
+        "offset": "0x49",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period2Warm22To28Celsius": {
+        "offset": "0x4A",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period2Hot29To34Celsius": {
+        "offset": "0x4B",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period2VeryHot35To42Celsius": {
+        "offset": "0x4C",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period2ExtremelyHot43CelsiusAndAbove": {
+        "offset": "0x4D",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period2ExtremelyFreezing16CelsiusAndBelow": {
+        "offset": "0x44",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period2VeryFreezing15To8Celsius": {
+        "offset": "0x45",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period2Calm": {
+        "offset": "0x3A",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period2Breezy": {
+        "offset": "0x3B",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period2Gusty": {
+        "offset": "0x3C",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period2Strong": {
+        "offset": "0x3D",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period2Gale": {
+        "offset": "0x3E",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period3Dry": {
+        "offset": "0x57",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period3Wet": {
+        "offset": "0x58",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period3Drizzle": {
+        "offset": "0x59",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period3Shower": {
+        "offset": "0x5A",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period3DownPour": {
+        "offset": "0x5B",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period3StartDay": {
+        "offset": "0x50",
+        "type": "i16",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period3Freezing7To0Celsius": {
+        "offset": "0x5E",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period3Cold1To6Celsius": {
+        "offset": "0x5F",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period3Mild7To13Celsius": {
+        "offset": "0x60",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period3Fine14To21Celsius": {
+        "offset": "0x61",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period3Warm22To28Celsius": {
+        "offset": "0x62",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period3Hot29To34Celsius": {
+        "offset": "0x63",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period3VeryHot35To42Celsius": {
+        "offset": "0x64",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period3ExtremelyHot43CelsiusAndAbove": {
+        "offset": "0x65",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period3ExtremelyFreezing16CelsiusAndBelow": {
+        "offset": "0x5C",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period3VeryFreezing15To8Celsius": {
+        "offset": "0x5D",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period3Calm": {
+        "offset": "0x52",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period3Breezy": {
+        "offset": "0x53",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period3Gusty": {
+        "offset": "0x54",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period3Strong": {
+        "offset": "0x55",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period3Gale": {
+        "offset": "0x56",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period4Dry": {
+        "offset": "0x6F",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period4Wet": {
+        "offset": "0x70",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period4Drizzle": {
+        "offset": "0x71",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period4Shower": {
+        "offset": "0x72",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period4DownPour": {
+        "offset": "0x73",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period4StartDay": {
+        "offset": "0x68",
+        "type": "i16",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period4Freezing7To0Celsius": {
+        "offset": "0x76",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period4Cold1To6Celsius": {
+        "offset": "0x77",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period4Mild7To13Celsius": {
+        "offset": "0x78",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period4Fine14To21Celsius": {
+        "offset": "0x79",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period4Warm22To28Celsius": {
+        "offset": "0x7A",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period4Hot29To34Celsius": {
+        "offset": "0x7B",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period4VeryHot35To42Celsius": {
+        "offset": "0x7C",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period4ExtremelyHot43CelsiusAndAbove": {
+        "offset": "0x7D",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period4ExtremelyFreezing16CelsiusAndBelow": {
+        "offset": "0x74",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period4VeryFreezing15To8Celsius": {
+        "offset": "0x75",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period4Calm": {
+        "offset": "0x6A",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period4Breezy": {
+        "offset": "0x6B",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period4Gusty": {
+        "offset": "0x6C",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period4Strong": {
+        "offset": "0x6D",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Period4Gale": {
+        "offset": "0x6E",
+        "type": "u8",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      }
+    },
+    "Currency": {
+      "Id": {
+        "offset": "0xC",
+        "type": "i32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Name": {
+        "offset": "0x18",
+        "type": "fmString",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "ShortName": {
+        "offset": "0x20",
+        "type": "fmString",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "Symbol": {
+        "offset": "0x30",
+        "type": "fmString",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      },
+      "ExchangeRate": {
+        "offset": "0x38",
+        "type": "f32",
+        "scale": 1,
+        "maxLength": 64,
+        "verified": false
+      }
+    }
+  },
+  "dateDayBase": 1,
+  "abilityWeights": {
+    "Pos.GK": {
+      "const": -125.627,
+      "weights": {
+        "Attr.Acceleration": 1.0134,
+        "Attr.AerialReach": 1.0706,
+        "Attr.Agility": 1.494,
+        "Attr.Anticipation": 0.4267,
+        "Attr.Balance": 0.3041,
+        "Attr.Bravery": 1.0005,
+        "Attr.CommandOfArea": 0.9582,
+        "Attr.Communication": 0.7598,
+        "Attr.Composure": 0.3216,
+        "Attr.Concentration": 0.9606,
+        "Attr.Decisions": 1.9686,
+        "Attr.FirstTouch": 0.1279,
+        "Attr.Handling": 1.4745,
+        "Attr.Heading": 0.1281,
+        "Attr.JumpingReach": 0.1533,
+        "Attr.Kicking": 0.7748,
+        "Attr.Leadership": 0.2825,
+        "Attr.OneOnOnes": 0.5895,
+        "Attr.Pace": 0.4627,
+        "Attr.Passing": 0.4893,
+        "Attr.Positioning": 0.7802,
+        "Attr.Reflexes": 1.5751,
+        "Attr.Stamina": 0.138,
+        "Attr.Strength": 0.6488,
+        "Attr.Teamwork": 0.2637,
+        "Attr.Technique": 0.1398,
+        "Attr.Throwing": 0.4507,
+        "Attr.Vision": 0.1775,
+        "Attr.WorkRate": 0.1617,
+        "LeftFoot": 0.4919,
+        "RightFoot": 0.4778
+      }
+    },
+    "Pos.DL": {
+      "const": -132.742,
+      "weights": {
+        "Attr.Acceleration": 1.8645,
+        "Attr.Agility": 1.3803,
+        "Attr.Anticipation": 0.6511,
+        "Attr.Balance": 0.2877,
+        "Attr.Bravery": 0.2828,
+        "Attr.Composure": 0.4141,
+        "Attr.Concentration": 0.5843,
+        "Attr.Corners": 0.1363,
+        "Attr.Crossing": 0.3615,
+        "Attr.Decisions": 1.5393,
+        "Attr.Dribbling": 0.3092,
+        "Attr.Finishing": 0.4624,
+        "Attr.FirstTouch": 0.5953,
+        "Attr.Flair": 0.2439,
+        "Attr.FreeKicks": 0.3641,
+        "Attr.Heading": 0.4525,
+        "Attr.JumpingReach": 0.4457,
+        "Attr.Leadership": 0.2291,
+        "Attr.LongShots": 0.2134,
+        "Attr.LongThrows": 0.0924,
+        "Attr.Marking": 0.4964,
+        "Attr.OffTheBall": 0.2742,
+        "Attr.Pace": 1.4653,
+        "Attr.Passing": 0.4968,
+        "Attr.PenaltyTaking": 0.1484,
+        "Attr.Positioning": 0.7205,
+        "Attr.Stamina": 1.2041,
+        "Attr.Strength": 0.9743,
+        "Attr.Tackling": 0.6862,
+        "Attr.Teamwork": 0.3279,
+        "Attr.Technique": 0.3073,
+        "Attr.Vision": 0.3387,
+        "Attr.WorkRate": 0.3394,
+        "LeftFoot": 1.0364,
+        "RightFoot": 1.0701
+      }
+    },
+    "Pos.DR": {
+      "const": -132.742,
+      "weights": {
+        "Attr.Acceleration": 1.8645,
+        "Attr.Agility": 1.3803,
+        "Attr.Anticipation": 0.6511,
+        "Attr.Balance": 0.2877,
+        "Attr.Bravery": 0.2828,
+        "Attr.Composure": 0.4141,
+        "Attr.Concentration": 0.5843,
+        "Attr.Corners": 0.1363,
+        "Attr.Crossing": 0.3615,
+        "Attr.Decisions": 1.5393,
+        "Attr.Dribbling": 0.3092,
+        "Attr.Finishing": 0.4624,
+        "Attr.FirstTouch": 0.5953,
+        "Attr.Flair": 0.2439,
+        "Attr.FreeKicks": 0.3641,
+        "Attr.Heading": 0.4525,
+        "Attr.JumpingReach": 0.4457,
+        "Attr.Leadership": 0.2291,
+        "Attr.LongShots": 0.2134,
+        "Attr.LongThrows": 0.0924,
+        "Attr.Marking": 0.4964,
+        "Attr.OffTheBall": 0.2742,
+        "Attr.Pace": 1.4653,
+        "Attr.Passing": 0.4968,
+        "Attr.PenaltyTaking": 0.1484,
+        "Attr.Positioning": 0.7205,
+        "Attr.Stamina": 1.2041,
+        "Attr.Strength": 0.9743,
+        "Attr.Tackling": 0.6862,
+        "Attr.Teamwork": 0.3279,
+        "Attr.Technique": 0.3073,
+        "Attr.Vision": 0.3387,
+        "Attr.WorkRate": 0.3394,
+        "LeftFoot": 1.0364,
+        "RightFoot": 1.0701
+      }
+    },
+    "Pos.DC": {
+      "const": -135.149,
+      "weights": {
+        "Attr.Acceleration": 1.1238,
+        "Attr.Agility": 1.0626,
+        "Attr.Anticipation": 0.8157,
+        "Attr.Balance": 0.2943,
+        "Attr.Bravery": 0.3535,
+        "Attr.Composure": 0.3161,
+        "Attr.Concentration": 0.6414,
+        "Attr.Corners": 0.2302,
+        "Attr.Crossing": 0.1642,
+        "Attr.Decisions": 2.141,
+        "Attr.Dribbling": 0.122,
+        "Attr.Finishing": 0.1713,
+        "Attr.FirstTouch": 0.4247,
+        "Attr.Flair": 0.1378,
+        "Attr.FreeKicks": 0.1108,
+        "Attr.Heading": 0.8614,
+        "Attr.JumpingReach": 1.2511,
+        "Attr.Leadership": 0.2962,
+        "Attr.LongShots": 0.2226,
+        "Attr.LongThrows": 0.1102,
+        "Attr.Marking": 1.5195,
+        "Attr.OffTheBall": 0.2264,
+        "Attr.Pace": 0.9422,
+        "Attr.Passing": 0.3267,
+        "Attr.PenaltyTaking": 0.1265,
+        "Attr.Positioning": 1.5443,
+        "Attr.Stamina": 0.4653,
+        "Attr.Strength": 1.0916,
+        "Attr.Tackling": 0.9302,
+        "Attr.Teamwork": 0.1072,
+        "Attr.Technique": 0.0962,
+        "Attr.Vision": 0.129,
+        "Attr.WorkRate": 0.3445,
+        "LeftFoot": 0.9794,
+        "RightFoot": 0.9828
+      }
+    },
+    "Pos.DM": {
+      "const": -132.917,
+      "weights": {
+        "Attr.Acceleration": 1.2805,
+        "Attr.Agility": 1.2237,
+        "Attr.Anticipation": 0.8662,
+        "Attr.Balance": 0.3102,
+        "Attr.Bravery": 0.1792,
+        "Attr.Composure": 0.3135,
+        "Attr.Concentration": 0.5891,
+        "Attr.Corners": 0.0288,
+        "Attr.Crossing": 0.4094,
+        "Attr.Decisions": 1.7584,
+        "Attr.Dribbling": 0.3059,
+        "Attr.Finishing": 0.2099,
+        "Attr.FirstTouch": 0.7589,
+        "Attr.Flair": 0.2372,
+        "Attr.FreeKicks": 0.2147,
+        "Attr.Heading": 0.2854,
+        "Attr.JumpingReach": 0.3957,
+        "Attr.Leadership": 0.2003,
+        "Attr.LongShots": 0.3898,
+        "Attr.LongThrows": 0.236,
+        "Attr.Marking": 0.775,
+        "Attr.OffTheBall": 0.1895,
+        "Attr.Pace": 0.6933,
+        "Attr.Passing": 0.6616,
+        "Attr.PenaltyTaking": 0.1886,
+        "Attr.Positioning": 0.8993,
+        "Attr.Stamina": 0.7746,
+        "Attr.Strength": 0.8427,
+        "Attr.Tackling": 1.1022,
+        "Attr.Teamwork": 0.2728,
+        "Attr.Technique": 0.3825,
+        "Attr.Vision": 0.5712,
+        "Attr.WorkRate": 0.6328,
+        "LeftFoot": 1.1968,
+        "RightFoot": 1.1731
+      }
+    },
+    "Pos.ML": {
+      "const": -146.962,
+      "weights": {
+        "Attr.Acceleration": 2.2501,
+        "Attr.Agility": 1.2011,
+        "Attr.Anticipation": 0.9007,
+        "Attr.Balance": 0.1842,
+        "Attr.Bravery": 0.2341,
+        "Attr.Composure": 0.3988,
+        "Attr.Concentration": 0.4282,
+        "Attr.Corners": 0.0139,
+        "Attr.Crossing": 1.0428,
+        "Attr.Decisions": 0.9418,
+        "Attr.Dribbling": 0.6923,
+        "Attr.Finishing": 0.4689,
+        "Attr.FirstTouch": 0.7532,
+        "Attr.Flair": 0.2836,
+        "Attr.FreeKicks": 0.1324,
+        "Attr.Heading": 0.0826,
+        "Attr.JumpingReach": 0.1538,
+        "Attr.Leadership": 0.0875,
+        "Attr.LongShots": 0.3496,
+        "Attr.LongThrows": 0.0946,
+        "Attr.Marking": 0.3004,
+        "Attr.OffTheBall": 0.4915,
+        "Attr.Pace": 1.905,
+        "Attr.Passing": 0.7002,
+        "Attr.PenaltyTaking": 0.14,
+        "Attr.Positioning": 0.5285,
+        "Attr.Stamina": 1.2773,
+        "Attr.Strength": 0.6722,
+        "Attr.Tackling": 0.5642,
+        "Attr.Teamwork": 0.3464,
+        "Attr.Technique": 0.4526,
+        "Attr.Vision": 0.3719,
+        "Attr.WorkRate": 0.638,
+        "LeftFoot": 1.346,
+        "RightFoot": 1.3409
+      }
+    },
+    "Pos.MR": {
+      "const": -146.962,
+      "weights": {
+        "Attr.Acceleration": 2.2501,
+        "Attr.Agility": 1.2011,
+        "Attr.Anticipation": 0.9007,
+        "Attr.Balance": 0.1842,
+        "Attr.Bravery": 0.2341,
+        "Attr.Composure": 0.3988,
+        "Attr.Concentration": 0.4282,
+        "Attr.Corners": 0.0139,
+        "Attr.Crossing": 1.0428,
+        "Attr.Decisions": 0.9418,
+        "Attr.Dribbling": 0.6923,
+        "Attr.Finishing": 0.4689,
+        "Attr.FirstTouch": 0.7532,
+        "Attr.Flair": 0.2836,
+        "Attr.FreeKicks": 0.1324,
+        "Attr.Heading": 0.0826,
+        "Attr.JumpingReach": 0.1538,
+        "Attr.Leadership": 0.0875,
+        "Attr.LongShots": 0.3496,
+        "Attr.LongThrows": 0.0946,
+        "Attr.Marking": 0.3004,
+        "Attr.OffTheBall": 0.4915,
+        "Attr.Pace": 1.905,
+        "Attr.Passing": 0.7002,
+        "Attr.PenaltyTaking": 0.14,
+        "Attr.Positioning": 0.5285,
+        "Attr.Stamina": 1.2773,
+        "Attr.Strength": 0.6722,
+        "Attr.Tackling": 0.5642,
+        "Attr.Teamwork": 0.3464,
+        "Attr.Technique": 0.4526,
+        "Attr.Vision": 0.3719,
+        "Attr.WorkRate": 0.638,
+        "LeftFoot": 1.346,
+        "RightFoot": 1.3409
+      }
+    },
+    "Pos.MC": {
+      "const": -140.548,
+      "weights": {
+        "Attr.Acceleration": 1.4449,
+        "Attr.Agility": 1.1817,
+        "Attr.Anticipation": 0.5516,
+        "Attr.Balance": 0.2859,
+        "Attr.Bravery": 0.2301,
+        "Attr.Composure": 0.4923,
+        "Attr.Concentration": 0.257,
+        "Attr.Corners": 0.1906,
+        "Attr.Crossing": 0.302,
+        "Attr.Decisions": 1.3408,
+        "Attr.Dribbling": 0.4342,
+        "Attr.Finishing": 0.5427,
+        "Attr.FirstTouch": 1.0686,
+        "Attr.Flair": 0.1584,
+        "Attr.FreeKicks": 0.1789,
+        "Attr.Heading": 0.2435,
+        "Attr.JumpingReach": 0.2346,
+        "Attr.Leadership": 0.1955,
+        "Attr.LongShots": 0.3931,
+        "Attr.LongThrows": 0.1157,
+        "Attr.Marking": 0.468,
+        "Attr.OffTheBall": 0.4201,
+        "Attr.Pace": 1.1389,
+        "Attr.Passing": 0.8859,
+        "Attr.PenaltyTaking": 0.0946,
+        "Attr.Positioning": 0.4508,
+        "Attr.Stamina": 1.1443,
+        "Attr.Strength": 0.6632,
+        "Attr.Tackling": 0.5344,
+        "Attr.Teamwork": 0.329,
+        "Attr.Technique": 0.6511,
+        "Attr.Vision": 0.9261,
+        "Attr.WorkRate": 0.6084,
+        "LeftFoot": 1.4314,
+        "RightFoot": 1.4022
+      }
+    },
+    "Pos.AML": {
+      "const": -140.401,
+      "weights": {
+        "Attr.Acceleration": 2.277,
+        "Attr.Agility": 1.2593,
+        "Attr.Anticipation": 0.526,
+        "Attr.Balance": 0.3036,
+        "Attr.Bravery": 0.1893,
+        "Attr.Composure": 0.5512,
+        "Attr.Concentration": 0.3538,
+        "Attr.Corners": 0.1739,
+        "Attr.Crossing": 0.7713,
+        "Attr.Decisions": 0.9479,
+        "Attr.Dribbling": 0.8432,
+        "Attr.Finishing": 0.4501,
+        "Attr.FirstTouch": 0.8665,
+        "Attr.Flair": 0.1937,
+        "Attr.FreeKicks": 0.1093,
+        "Attr.Heading": 0.25,
+        "Attr.JumpingReach": 0.1957,
+        "Attr.Leadership": 0.1218,
+        "Attr.LongShots": 0.289,
+        "Attr.LongThrows": 0.1762,
+        "Attr.Marking": 0.334,
+        "Attr.OffTheBall": 0.3855,
+        "Attr.Pace": 2.2598,
+        "Attr.Passing": 0.2549,
+        "Attr.PenaltyTaking": 0.2474,
+        "Attr.Positioning": 0.2002,
+        "Attr.Stamina": 1.2646,
+        "Attr.Strength": 0.6728,
+        "Attr.Tackling": 0.4539,
+        "Attr.Teamwork": 0.3243,
+        "Attr.Technique": 0.504,
+        "Attr.Vision": 0.4856,
+        "Attr.WorkRate": 0.5047,
+        "LeftFoot": 1.2225,
+        "RightFoot": 1.2531
+      }
+    },
+    "Pos.AMR": {
+      "const": -140.401,
+      "weights": {
+        "Attr.Acceleration": 2.277,
+        "Attr.Agility": 1.2593,
+        "Attr.Anticipation": 0.526,
+        "Attr.Balance": 0.3036,
+        "Attr.Bravery": 0.1893,
+        "Attr.Composure": 0.5512,
+        "Attr.Concentration": 0.3538,
+        "Attr.Corners": 0.1739,
+        "Attr.Crossing": 0.7713,
+        "Attr.Decisions": 0.9479,
+        "Attr.Dribbling": 0.8432,
+        "Attr.Finishing": 0.4501,
+        "Attr.FirstTouch": 0.8665,
+        "Attr.Flair": 0.1937,
+        "Attr.FreeKicks": 0.1093,
+        "Attr.Heading": 0.25,
+        "Attr.JumpingReach": 0.1957,
+        "Attr.Leadership": 0.1218,
+        "Attr.LongShots": 0.289,
+        "Attr.LongThrows": 0.1762,
+        "Attr.Marking": 0.334,
+        "Attr.OffTheBall": 0.3855,
+        "Attr.Pace": 2.2598,
+        "Attr.Passing": 0.2549,
+        "Attr.PenaltyTaking": 0.2474,
+        "Attr.Positioning": 0.2002,
+        "Attr.Stamina": 1.2646,
+        "Attr.Strength": 0.6728,
+        "Attr.Tackling": 0.4539,
+        "Attr.Teamwork": 0.3243,
+        "Attr.Technique": 0.504,
+        "Attr.Vision": 0.4856,
+        "Attr.WorkRate": 0.5047,
+        "LeftFoot": 1.2225,
+        "RightFoot": 1.2531
+      }
+    },
+    "Pos.AMC": {
+      "const": -145.431,
+      "weights": {
+        "Attr.Acceleration": 2.007,
+        "Attr.Agility": 1.1615,
+        "Attr.Anticipation": 0.5186,
+        "Attr.Balance": 0.2957,
+        "Attr.Bravery": 0.1891,
+        "Attr.Composure": 0.5972,
+        "Attr.Concentration": 0.3567,
+        "Attr.Corners": 0.1392,
+        "Attr.Crossing": 0.4461,
+        "Attr.Decisions": 1.0503,
+        "Attr.Dribbling": 0.6202,
+        "Attr.Finishing": 0.6061,
+        "Attr.FirstTouch": 0.9048,
+        "Attr.Flair": 0.1544,
+        "Attr.FreeKicks": 0.1769,
+        "Attr.Heading": 0.1913,
+        "Attr.JumpingReach": 0.1971,
+        "Attr.Leadership": 0.1886,
+        "Attr.LongShots": 0.3549,
+        "Attr.LongThrows": 0.2342,
+        "Attr.Marking": 0.131,
+        "Attr.OffTheBall": 0.5089,
+        "Attr.Pace": 1.6319,
+        "Attr.Passing": 0.5413,
+        "Attr.PenaltyTaking": 0.1822,
+        "Attr.Positioning": 0.2103,
+        "Attr.Stamina": 1.204,
+        "Attr.Strength": 0.5816,
+        "Attr.Tackling": 0.4584,
+        "Attr.Teamwork": 0.2921,
+        "Attr.Technique": 0.7538,
+        "Attr.Vision": 0.8321,
+        "Attr.WorkRate": 0.5604,
+        "LeftFoot": 1.5467,
+        "RightFoot": 1.5159
+      }
+    },
+    "Pos.ST": {
+      "const": -139.453,
+      "weights": {
+        "Attr.Acceleration": 1.8878,
+        "Attr.Agility": 0.8673,
+        "Attr.Anticipation": 0.6881,
+        "Attr.Balance": 0.2944,
+        "Attr.Bravery": 0.2088,
+        "Attr.Composure": 0.8587,
+        "Attr.Concentration": 0.2893,
+        "Attr.Corners": 0.2178,
+        "Attr.Crossing": 0.5244,
+        "Attr.Decisions": 0.7329,
+        "Attr.Dribbling": 0.7439,
+        "Attr.Finishing": 1.0369,
+        "Attr.FirstTouch": 0.9278,
+        "Attr.Flair": 0.1452,
+        "Attr.FreeKicks": 0.1584,
+        "Attr.Heading": 0.7199,
+        "Attr.JumpingReach": 0.6405,
+        "Attr.Leadership": 0.128,
+        "Attr.LongShots": 0.2691,
+        "Attr.LongThrows": 0.1854,
+        "Attr.Marking": 0.2073,
+        "Attr.OffTheBall": 0.8069,
+        "Attr.Pace": 1.5324,
+        "Attr.Passing": 0.3212,
+        "Attr.PenaltyTaking": 0.0801,
+        "Attr.Positioning": 0.2182,
+        "Attr.Stamina": 0.9488,
+        "Attr.Strength": 0.8831,
+        "Attr.Tackling": 0.1329,
+        "Attr.Teamwork": 0.2361,
+        "Attr.Technique": 0.531,
+        "Attr.Vision": 0.3302,
+        "Attr.WorkRate": 0.2747,
+        "LeftFoot": 1.423,
+        "RightFoot": 1.4317
+      }
+    },
+    "Pos.WBL": {
+      "const": -138.01,
+      "weights": {
+        "Attr.Acceleration": 2.2286,
+        "Attr.Agility": 1.3123,
+        "Attr.Anticipation": 0.4046,
+        "Attr.Balance": 0.2709,
+        "Attr.Bravery": 0.1659,
+        "Attr.Composure": 0.3254,
+        "Attr.Concentration": 0.5787,
+        "Attr.Corners": 0.3768,
+        "Attr.Crossing": 0.413,
+        "Attr.Decisions": 1.0647,
+        "Attr.Dribbling": 0.5212,
+        "Attr.Finishing": 0.6745,
+        "Attr.FirstTouch": 0.7724,
+        "Attr.Flair": 0.2349,
+        "Attr.FreeKicks": 0.3003,
+        "Attr.Heading": 0.0697,
+        "Attr.JumpingReach": 0.2082,
+        "Attr.Leadership": 0.1276,
+        "Attr.LongShots": 0.1612,
+        "Attr.LongThrows": 0.0463,
+        "Attr.Marking": 0.3419,
+        "Attr.OffTheBall": 0.4538,
+        "Attr.Pace": 1.6248,
+        "Attr.Passing": 0.5555,
+        "Attr.PenaltyTaking": 0.1946,
+        "Attr.Positioning": 0.7108,
+        "Attr.Stamina": 1.4032,
+        "Attr.Strength": 1.0509,
+        "Attr.Tackling": 0.7221,
+        "Attr.Teamwork": 0.2885,
+        "Attr.Technique": 0.306,
+        "Attr.Vision": 0.5703,
+        "Attr.WorkRate": 0.595,
+        "LeftFoot": 1.0305,
+        "RightFoot": 1.1584
+      }
+    },
+    "Pos.WBR": {
+      "const": -138.01,
+      "weights": {
+        "Attr.Acceleration": 2.2286,
+        "Attr.Agility": 1.3123,
+        "Attr.Anticipation": 0.4046,
+        "Attr.Balance": 0.2709,
+        "Attr.Bravery": 0.1659,
+        "Attr.Composure": 0.3254,
+        "Attr.Concentration": 0.5787,
+        "Attr.Corners": 0.3768,
+        "Attr.Crossing": 0.413,
+        "Attr.Decisions": 1.0647,
+        "Attr.Dribbling": 0.5212,
+        "Attr.Finishing": 0.6745,
+        "Attr.FirstTouch": 0.7724,
+        "Attr.Flair": 0.2349,
+        "Attr.FreeKicks": 0.3003,
+        "Attr.Heading": 0.0697,
+        "Attr.JumpingReach": 0.2082,
+        "Attr.Leadership": 0.1276,
+        "Attr.LongShots": 0.1612,
+        "Attr.LongThrows": 0.0463,
+        "Attr.Marking": 0.3419,
+        "Attr.OffTheBall": 0.4538,
+        "Attr.Pace": 1.6248,
+        "Attr.Passing": 0.5555,
+        "Attr.PenaltyTaking": 0.1946,
+        "Attr.Positioning": 0.7108,
+        "Attr.Stamina": 1.4032,
+        "Attr.Strength": 1.0509,
+        "Attr.Tackling": 0.7221,
+        "Attr.Teamwork": 0.2885,
+        "Attr.Technique": 0.306,
+        "Attr.Vision": 0.5703,
+        "Attr.WorkRate": 0.595,
+        "LeftFoot": 1.0305,
+        "RightFoot": 1.1584
+      }
+    }
+  },
+  "selections": {
+    "class": "simatch::PREPARED_TACTICS_CREATOR_ARRAY",
+    "list": "0x8",
+    "slots": "0x28",
+    "count": 26,
+    "personId": "0x8"
+  },
+  "contractPool": {
+    "class": "db::FULL_CONTRACT",
+    "size": 200,
+    "owner": "0x8",
+    "teams": ["0x10", "0x18"],
+    "job": "0x26",
+    "playerJob": 1,
+    "squadStatus": "0x54",
+    "keeperStatuses": [15, 16, 17, 20, 21],
+    "dates": ["0x44", "0x4C"],
+    "squadNumber": "0x5D",
+    "listing": "0x57",
+    "cleared": ["0x28", "0x30", "0x68", "0x70", "0x78", "0x80", "0x88", "0x90", "0x98", "0xA0"]
+  },
+  "currencyPreferenceFile": "Sports Interactive/Football Manager 27/Preferences/version 6/selected_currency.xml",
+  "currencyPreferenceIds": [86, 4, 5, 11, 13, 20, 23, 28, 30, 31, 32, 56, 33, 41, 43, 45, 58, 63, 64, 67, 74, 77, 78, 84, 87, 73, 6, 95, 16, 18, 61, 94, 14, 17, 22, 34, 35, 38, 37, 36, 42, 51, 54, 66, 72, 69, 70, 71, 80, 91, 2, 92, 93, 71006962, 15, 62, 57, 79, 68, 85, 19, 96, 48, 65, 89, 26]
+}
